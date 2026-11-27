@@ -16,7 +16,7 @@ This package provides a high-level R interface to CoreArray Genomic Data Structu
 
 ## Bioconductor:
 
-Release Version: v1.48.1
+Release Version: v1.50.1
 
 [http://www.bioconductor.org/packages/release/bioc/html/gdsfmt.html](http://www.bioconductor.org/packages/release/bioc/html/gdsfmt.html)
 
@@ -181,6 +181,6 @@ File: test.gds (1.1K)
 
 ## Also See
 
-[pygds](https://github.com/CoreArray/pygds): Python interface to CoreArray Genomic Data Structure (GDS) files
+[pycorearray](https://github.com/CoreArray/pycorearray): Python interface to CoreArray Genomic Data Structure (GDS) files
 
 [jugds.jl](https://github.com/CoreArray/jugds.jl): Julia interface to CoreArray Genomic Data Structure (GDS) files
