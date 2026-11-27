@@ -1615,6 +1615,25 @@ int CoreArray::GetLastOSError()
 	#endif
 }
 
+#if !defined(COREARRAY_PLATFORM_WINDOWS) && defined(COREARRAY_PLATFORM_UNIX)
+/// The XSI strerror_r() returns 0 on success and leaves the message in `buf`
+__attribute__((unused))
+static inline const char *strerror_r_msg(int rv, char *buf, size_t size,
+	int err)
+{
+	if (rv != 0 && buf[0] == '\0')
+		snprintf(buf, size, "errno %d", err);
+	return buf;
+}
+
+/// The GNU strerror_r() returns the message, which may be a static string
+__attribute__((unused))
+static inline const char *strerror_r_msg(const char *rv, char *, size_t, int)
+{
+	return rv ? rv : "unknown error";
+}
+#endif
+
 string CoreArray::SysErrMessage(int err)
 {
 	#if defined(COREARRAY_PLATFORM_WINDOWS)
@@ -1633,19 +1652,14 @@ string CoreArray::SysErrMessage(int err)
 		// (non-English) messages are unlikely to be truncated; POSIX does
 		// not bound strerror output length and both strerror_r variants
 		// are safe on overflow (XSI returns ERANGE, GNU truncates).
+		// Which variant <string.h> declares depends on the C library, not
+		// only on _GNU_SOURCE (g++ always defines it, but musl has no GNU
+		// variant), so overload resolution on the return type picks the
+		// handler instead of a preprocessor test.
 		char buf[1024];
 		buf[0] = '\0';
-		#if defined(_GNU_SOURCE) && !defined(COREARRAY_PLATFORM_MACOS) && !defined(COREARRAY_PLATFORM_BSD)
-			// GNU variant: may return a static string pointer and/or write
-			// into `buf`; its return type is `char*`.
-			const char *msg = strerror_r(err, buf, sizeof(buf));
-			return string(msg ? msg : "unknown error");
-		#else
-			// XSI / POSIX variant returns int (0 on success).
-			if (strerror_r(err, buf, sizeof(buf)) != 0 && buf[0] == '\0')
-				snprintf(buf, sizeof(buf), "errno %d", err);
-			return string(buf);
-		#endif
+		return string(strerror_r_msg(strerror_r(err, buf, sizeof(buf)),
+			buf, sizeof(buf), err));
 	#endif
 }
 

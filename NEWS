@@ -1,3 +1,14 @@
+CHANGES IN VERSION 1.50.1
+-------------------------
+
+BUG FIXES
+
+    o the package failed to compile on Linux with musl libc (e.g., Alpine
+      Linux): "invalid conversion from 'int' to 'const char*'" in
+      dPlatform.cpp, because the code took g++'s `_GNU_SOURCE` to mean the
+      GNU variant of `strerror_r()`, which musl does not provide (#41)
+
+
 CHANGES IN VERSION 1.49.12
 ---------------------------
 
