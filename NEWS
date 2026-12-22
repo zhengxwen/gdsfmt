@@ -5,6 +5,12 @@ BUG FIXES
 
     o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
 
+    o `compression.gdsn()` on a node with no element did not save the new
+      compression method in the file: after the file was opened again, the
+      node still had the previous method, and a node changed from a
+      random-access method (e.g., "ZIP_RA") to another one could not be
+      read (#15)
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

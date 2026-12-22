@@ -1358,17 +1358,37 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 			// save, since PipeInfo has been changed.
 			SaveToBlockStream();
 		} else {
-			if (fPipeInfo)
-				delete fPipeInfo;
-			fPipeInfo = dStreamPipeMgr.Match(*this, Mode);
-			if ((fPipeInfo==NULL) && (strcmp(Mode, "")!=0))
+			CdPipeMgrItem *NewPipe = dStreamPipeMgr.Match(*this, Mode);
+			if ((NewPipe==NULL) && (strcmp(Mode, "")!=0))
 				throw ErrArray(ERR_PACKED_MODE, Mode);
 
-			if ((fPipeInfo!=NULL) && (vAllocStream!=NULL))
+			if (fPipeInfo || NewPipe)
 			{
-				vAllocStream->SetPosition(0);
-				fAllocator.Initialize(*vAllocStream, false, true);
-				fPipeInfo->PushWritePipe(*fAllocator.BufStream());
+				// no element is stored, but the stream may still hold the
+				// header of the previous method: start it afresh; the
+				// allocator is released while the previous pipe still
+				// exists, since closing its encoder uses the pipe
+				if (vAllocStream != NULL)
+				{
+					vAllocStream->AddRef();
+					fAllocator.Free();
+					vAllocStream->SetSize(0);
+					vAllocStream->SetPosition(0);
+				}
+				if (fPipeInfo) delete fPipeInfo;
+				fPipeInfo = NewPipe;
+				if (vAllocStream != NULL)
+				{
+					if (fPipeInfo)
+					{
+						fAllocator.Initialize(*vAllocStream, false, true);
+						fPipeInfo->PushWritePipe(*fAllocator.BufStream());
+					} else
+						fAllocator.Initialize(*vAllocStream, true, true);
+					vAllocStream->Release();
+				}
+				// the node header names the method used to read the data
+				if (fGDSStream) SaveToBlockStream();
 			}
 		}
 	}
