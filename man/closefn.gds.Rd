@@ -16,6 +16,11 @@ closefn.gds(gdsfile)
 Keep in mind that the new file may not actually be written to disk, until
 \code{\link{closefn.gds}} or \code{\link{sync.gds}} is called. Anyway, when
 R shuts down, all GDS files created or opened would be automatically closed.
+
+    A GDS file is also closed automatically, with its data written to disk,
+when its object of class \code{\link{gds.class}} is garbage collected, i.e.,
+when no R variable refers to the object any more. GDS nodes obtained from the
+file do not keep it open, and they become invalid once it is closed.
 }
 \value{
     None.

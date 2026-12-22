@@ -18,6 +18,12 @@ createfn.gds(filename, allow.duplicate=FALSE, use.abspath=TRUE)
 \details{
     Keep in mind that the new file may not actually be written to disk until
 \code{\link{closefn.gds}} or \code{\link{sync.gds}} is called.
+
+    The file is closed automatically when the returned object is garbage
+collected, even if GDS nodes obtained from it (e.g., by
+\code{\link{add.gdsn}}) are still in use, and these nodes become invalid.
+Keep the returned object while using its nodes, or close the file by
+\code{\link{closefn.gds}}.
 }
 \value{
     Return an object of class \code{\link{gds.class}}:

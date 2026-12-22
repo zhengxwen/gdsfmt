@@ -30,6 +30,12 @@ openfn.gds(filename, readonly=TRUE, allow.duplicate=FALSE, allow.fork=FALSE,
     If the file is opened read-only, all data in the file are not allowed to
 be changed, including hierachical structure, variable names, data fields, etc.
 
+    The file is closed automatically when the returned object is garbage
+collected, even if GDS nodes obtained from it (e.g., by
+\code{\link{index.gdsn}}) are still in use, and these nodes become invalid.
+Keep the returned object while using its nodes, or close the file by
+\code{\link{closefn.gds}}.
+
     \code{\link{mclapply}} and \code{\link{mcmapply}} in
 the R package \code{parallel} rely on unix forking. However, the forked child
 process inherits copies of the parent's set of open file descriptors. Each
