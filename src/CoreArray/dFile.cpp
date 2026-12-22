@@ -565,8 +565,14 @@ void CdGDSObj::RaiseInvalidAssign(const char *ThisClass, CdGDSObj *Source)
 
 void CdGDSObj::_GDSObjInitProc(CdObjClassMgr &Sender, CdObject *Obj, void *Data)
 {
+	// the object holds a reference to its stream from now on, which its
+	// destructor releases even if loading fails and the object is deleted
 	if (dynamic_cast<CdGDSObj*>(Obj))
-		static_cast<CdGDSObj*>(Obj)->fGDSStream = (CdBlockStream*)Data;
+	{
+		CdBlockStream *Stream = (CdBlockStream*)Data;
+		static_cast<CdGDSObj*>(Obj)->fGDSStream = Stream;
+		if (Stream) Stream->AddRef();
+	}
 }
 
 
@@ -1956,8 +1962,9 @@ void CdGDSFolder::_LoadItem(TNode &I)
 			CdObjRef *obj = NULL;
 
 			try{
+				// the object gets IStream, with a reference, before loading
 				obj = fGDSStream->Collection().ClassMgr()->
-					ToObj(Reader, _GDSObjInitProc, fGDSStream, false);
+					ToObj(Reader, _GDSObjInitProc, IStream, false);
 			}
 			catch (exception &E)
 			{
@@ -1971,8 +1978,6 @@ void CdGDSFolder::_LoadItem(TNode &I)
 			{
 				I.Obj = static_cast<CdGDSObj*>(obj);
 				I.Obj->fFolder = this;
-				I.Obj->fGDSStream = IStream;
-				IStream->AddRef();
 			} else {
 				if (obj) delete obj;
 				throw ErrGDSObj(ERR_INVALID_GDS_OBJ);

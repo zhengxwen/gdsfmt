@@ -16,6 +16,11 @@ BUG FIXES
       random-access method (e.g., "ZIP_RA") to another one could not be
       read (#15)
 
+    o when a node could not be loaded from a GDS file (e.g., its compressed
+      data were damaged), the error was given as expected, but R was
+      terminated or crashed later when the file was closed; now the file can
+      be closed, and the other nodes are not affected
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------
