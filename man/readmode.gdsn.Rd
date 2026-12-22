@@ -22,6 +22,12 @@ writing, before reading any data from the compressed data field.
 field. If users would like to append more data or modify the data field,
 please call \code{compression.gdsn(node, compress="")} to decompress data
 first.
+
+    In writing mode, the compressed data in the file are complete only after
+\code{readmode.gdsn} or \code{\link{closefn.gds}} is called, even if
+\code{\link{sync.gds}} has been called. If R stops unexpectedly before that,
+the data of the node cannot be read from the file. Calling
+\code{readmode.gdsn} once all data have been added avoids this.
 }
 \value{
     Return \code{node}.
@@ -29,7 +35,8 @@ first.
 
 \author{Xiuwen Zheng}
 \seealso{
-    \code{\link{compression.gdsn}}, \code{\link{add.gdsn}}
+    \code{\link{compression.gdsn}}, \code{\link{add.gdsn}},
+    \code{\link{sync.gds}}
 }
 
 \examples{
