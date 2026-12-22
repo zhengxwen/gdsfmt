@@ -101,6 +101,17 @@ namespace CoreArray
 		/// constructor
 		CdVL_Int();
 
+		/// create a new CdVL_Int object
+		/** CdArray<TVL_Int>::NewObject() would create a plain
+		 *  CdArray<TVL_Int> (element size 8, no checkpoint table), which
+		 *  ALLOC_FUNC<TVL_Int> treats as a CdVL_Int: copyto.gdsn() then
+		 *  failed with more than 8192 elements, and a smaller copy could not
+		 *  be read after the file was opened again. **/
+		virtual CdGDSObj *NewObject()
+		{
+			return (new CdVL_Int)->AssignPipe(*this);
+		}
+
 		/// append new data from an iterator
 		virtual void AppendIter(CdIterator &I, C_Int64 Count);
 		/// get a list of CdBlockStream owned by this object, except fGDSStream
@@ -340,6 +351,12 @@ namespace CoreArray
 
 		/// constructor
 		CdVL_UInt();
+
+		/// create a new CdVL_UInt object (see CdVL_Int::NewObject())
+		virtual CdGDSObj *NewObject()
+		{
+			return (new CdVL_UInt)->AssignPipe(*this);
+		}
 
 		/// append new data from an iterator
 		virtual void AppendIter(CdIterator &I, C_Int64 Count);

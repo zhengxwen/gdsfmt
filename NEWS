@@ -1,3 +1,11 @@
+CHANGES IN VERSION 1.50.2
+-------------------------
+
+BUG FIXES
+
+    o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
+
+
 CHANGES IN VERSION 1.50.1
 -------------------------
 
