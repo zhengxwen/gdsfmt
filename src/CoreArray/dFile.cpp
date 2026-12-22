@@ -2341,7 +2341,8 @@ void CdGDSStreamContainer::Loading(CdReader &Reader, TdVersion Version)
 
 		if (fBufStream)
 			fBufStream->Release();
-		fBufStream = new CdBufStream(fGDSStream->Collection()[vAllocID]);
+		vAllocStream = fGDSStream->Collection()[vAllocID];
+		fBufStream = new CdBufStream(vAllocStream);
 		fBufStream->AddRef();
 
 		if (fPipeInfo)
@@ -2393,7 +2394,9 @@ void CdGDSStreamContainer::SetPackedMode(const char *Mode)
 
 	if (fPipeInfo ? (!fPipeInfo->Equal(Mode)) : true)
 	{
-		if (vAllocStream && fGDSStream && (vAllocStream->GetSize()>0))
+		// the data, even if empty, are written again with the new method,
+		// which also writes its header and saves the node
+		if (vAllocStream && fGDSStream)
 		{
 			Synchronize();
 

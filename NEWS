@@ -21,6 +21,13 @@ BUG FIXES
       terminated or crashed later when the file was closed; now the file can
       be closed, and the other nodes are not affected
 
+    o a node added by `addfile.gdsn()` did not work correctly once the GDS
+      file was opened again: `compression.gdsn()` on it did not change the
+      compression method in the file, and if the node was saved afterwards
+      (e.g., by `put.attr.gdsn()`), `getfile.gdsn()` wrote an empty file;
+      `delete.gdsn()` on it left its data in the GDS file, even after
+      `cleanup.gds()`
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------
