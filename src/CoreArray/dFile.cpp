@@ -2346,7 +2346,15 @@ void CdGDSStreamContainer::Loading(CdReader &Reader, TdVersion Version)
 		fBufStream->AddRef();
 
 		if (fPipeInfo)
-			fPipeInfo->PushReadPipe(*fBufStream);
+		{
+			// if the data cannot be decoded, the node is still loaded, and
+			// reading the data gives the error
+			try {
+				fPipeInfo->PushReadPipe(*fBufStream);
+			} catch (exception &E) {
+				fBufStream->PushPipe(new CdErrorStreamPipe(E.what()));
+			}
+		}
 	} else {
 		throw ErrGDSStreamContainer(ERR_GDSStream, "CdGDSStreamContainer");
 	}

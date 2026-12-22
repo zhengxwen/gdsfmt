@@ -261,6 +261,61 @@ namespace CoreArray
 
 
 	// =====================================================================
+	// The stream for data that cannot be decoded
+	// =====================================================================
+
+	/// A stream giving an error message for any reading or writing
+	/** It stands for data which cannot be decoded (e.g., the header of the
+	 *  compressed data is damaged), so that the GDS node can still be loaded,
+	 *  listed and deleted, while reading its data gives the error. **/
+	class COREARRAY_DLL_DEFAULT CdErrorStream: public CdStream
+	{
+	public:
+		CdErrorStream(const char *msg): CdStream(), fMsg(msg) { }
+
+		virtual ssize_t Read(void *Buffer, ssize_t Count)
+			{ throw ErrStream("%s", fMsg.c_str()); }
+		virtual ssize_t Write(const void *Buffer, ssize_t Count)
+			{ throw ErrStream("%s", fMsg.c_str()); }
+		virtual SIZE64 Seek(SIZE64 Offset, TdSysSeekOrg Origin)
+			{ return 0; }
+		virtual SIZE64 GetSize()
+			{ return 0; }
+		virtual void SetSize(SIZE64 NewSize)
+			{ throw ErrStream("%s", fMsg.c_str()); }
+
+	private:
+		string fMsg;
+	};
+
+	/// The pipe putting a CdErrorStream on a buffered stream
+	class COREARRAY_DLL_DEFAULT CdErrorStreamPipe: public CdStreamPipe
+	{
+	public:
+		CdErrorStreamPipe(const char *msg): CdStreamPipe(), fMsg(msg)
+			{ fStream = fPStream = NULL; }
+
+	protected:
+		virtual CdStream *InitPipe(CdBufStream *BufStream)
+		{
+			fStream = BufStream->Stream();
+			fPStream = new CdErrorStream(fMsg.c_str());
+			return fPStream;
+		}
+		virtual CdStream *FreePipe()
+		{
+			if (fPStream) { fPStream->Release(); fPStream = NULL; }
+			return fStream;
+		}
+
+	private:
+		string fMsg;
+		CdStream *fStream, *fPStream;
+	};
+
+
+
+	// =====================================================================
 	// The classes of transformed stream
 	// =====================================================================
 

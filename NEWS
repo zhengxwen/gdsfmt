@@ -28,6 +28,15 @@ BUG FIXES
       `delete.gdsn()` on it left its data in the GDS file, even after
       `cleanup.gds()`
 
+    o a node whose compressed data could not be decoded (e.g., the header of
+      "ZIP_RA" data was damaged) could not be loaded: the first access gave
+      an error, a later one gave an object of no use except for deleting,
+      and deleting it left its data in the GDS file, even after
+      `cleanup.gds()`; for a node added by `addfile.gdsn()`, R was
+      terminated when the file was closed.  Now such a node is loaded as
+      usual, reading its data gives the error, and deleting it removes its
+      data
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

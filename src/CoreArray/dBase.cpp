@@ -781,7 +781,14 @@ void CdBufStream::PushPipe(CdStreamPipe *APipe)
 {
 	FlushWrite();
 	_BufEnd = _BufStart = _Position = 0;
-	_Stream = APipe->InitPipe(this);
+	CdStream *s;
+	try {
+		s = APipe->InitPipe(this);
+	} catch (...) {
+		delete APipe;
+		throw;
+	}
+	_Stream = s;
 	_Stream->AddRef();
 	_PipeItems.push_back(APipe);
 }

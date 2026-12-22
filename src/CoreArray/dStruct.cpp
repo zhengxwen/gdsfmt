@@ -1611,7 +1611,15 @@ void CdAllocArray::Loading(CdReader &Reader, TdVersion Version)
 		fAllocator.Initialize(*vAllocStream, true,
 			!fGDSStream->ReadOnly() && !fPipeInfo);
 		if (fPipeInfo)
-			fPipeInfo->PushReadPipe(*fAllocator.BufStream());
+		{
+			// if the data cannot be decoded, the node is still loaded, and
+			// reading the data gives the error
+			try {
+				fPipeInfo->PushReadPipe(*fAllocator.BufStream());
+			} catch (exception &E) {
+				fAllocator.BufStream()->PushPipe(new CdErrorStreamPipe(E.what()));
+			}
+		}
 	}
 
 	fChanged = fNeedUpdate = false;
