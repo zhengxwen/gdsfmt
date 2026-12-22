@@ -1607,7 +1607,9 @@ void CdAllocArray::Loading(CdReader &Reader, TdVersion Version)
 		vAlloc_Ptr = Reader.PropPosition(VAR_DATA);
 		vAllocStream = fGDSStream->Collection()[vAllocID];
 		vAllocStream->SetPosition(0);
-		fAllocator.Initialize(*vAllocStream, true, !fGDSStream->ReadOnly());
+		// compressed data can only be read through the decoder
+		fAllocator.Initialize(*vAllocStream, true,
+			!fGDSStream->ReadOnly() && !fPipeInfo);
 		if (fPipeInfo)
 			fPipeInfo->PushReadPipe(*fAllocator.BufStream());
 	}

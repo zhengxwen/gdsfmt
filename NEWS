@@ -5,6 +5,11 @@ BUG FIXES
 
     o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
 
+    o `append.gdsn()` on a compressed node in a file opened again for writing
+      seemed to succeed, but R was terminated when the file was closed; it
+      now gives the error "Read-only and please call 'compression.gdsn(node,
+      "")' before writing."
+
     o `compression.gdsn()` on a node with no element did not save the new
       compression method in the file: after the file was opened again, the
       node still had the previous method, and a node changed from a
