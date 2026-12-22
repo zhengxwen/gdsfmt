@@ -133,6 +133,7 @@ liblzma.a:
 	cp XZ/xz-5.8.4/src/liblzma/.libs/liblzma.a  .
 	rm -rf XZ/xz-5.8.4/dos
 	rm -rf XZ/xz-5.8.4/po
+	rm -rf XZ/xz-5.8.4/tests/ossfuzz
 
 
 clean:
