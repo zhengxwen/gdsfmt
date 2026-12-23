@@ -12,6 +12,10 @@ BUG FIXES
 
     o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
 
+    o `copyto.gdsn()` did not keep 'offset' and 'scale' of a packed real node
+      (e.g., "packedreal16"): the new node had the default ones, so its values
+      were rounded to a different precision, or NaN if out of range
+
     o `append.gdsn()` on a compressed node in a file opened again for writing
       seemed to succeed, but R was terminated when the file was closed; it
       now gives the error "Read-only and please call 'compression.gdsn(node,

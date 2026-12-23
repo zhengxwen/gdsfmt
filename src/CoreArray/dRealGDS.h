@@ -311,7 +311,12 @@ namespace CoreArray
 
 		virtual CdGDSObj *NewObject()
 		{
-			return (new CdPackedReal<REAL_TYPE>())->AssignPipe(*this);
+			// the new object has the same offset and scale
+			CdPackedReal<REAL_TYPE> *obj = new CdPackedReal<REAL_TYPE>();
+			obj->fOffset = fOffset;
+			obj->fScale = fScale; obj->fInvScale = fInvScale;
+			obj->_ChangeLookup();
+			return obj->AssignPipe(*this);
 		}
 
 		/// append new data from an iterator
