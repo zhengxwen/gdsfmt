@@ -1,6 +1,13 @@
 CHANGES IN VERSION 1.50.2
 -------------------------
 
+UTILITIES
+
+    o `append.gdsn()` and `copyto.gdsn()` carry the compressed blocks of a
+      variable-length string node over unchanged when the source and the
+      target use the same random-access compression method and block size,
+      instead of decompressing and compressing them again
+
 BUG FIXES
 
     o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
@@ -36,6 +43,18 @@ BUG FIXES
       terminated when the file was closed.  Now such a node is loaded as
       usual, reading its data gives the error, and deleting it removes its
       data
+
+    o `append.gdsn(node, val)` with a numeric GDS node 'val' of at least
+      65536 elements could corrupt 'node': the data were written at a wrong
+      position when 'node' was not compressed and had been read before, or
+      when 'val' was 'node' itself
+
+    o `assign.gdsn(node, node)` emptied 'node'; it now leaves 'node' as it is
+
+    o `copyto.gdsn(node, source)` with 'node' being the folder 'source' itself
+      never returned, filling the GDS file with nested copies of the folder;
+      it now gives the error "Should not copy the node(s) into its sub
+      folder."
 
 
 CHANGES IN VERSION 1.50.1
@@ -99,10 +118,7 @@ UTILITIES
     o `append.gdsn()` copies a sparse array ("sp.int8", "sp.real64" and the
       other sparse types) as a raw block of records when the source is a GDS
       node of the same storage type, instead of decoding every element and
-      encoding it again.  The cost now follows the size of the encoded data
-      instead of the length of the array: appending a node of a hundred
-      million elements holding a hundred thousand non-zero values is about
-      87 times faster
+      encoding it again
 
     o variable-length string nodes now keep an offset index in the GDS file,
       so random access no longer walks the data from the first element.
