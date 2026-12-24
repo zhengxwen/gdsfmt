@@ -75,6 +75,20 @@ BUG FIXES
       written by `write.gdsn()` or `setdim.gdsn()` and were still in the
       memory buffer
 
+    o the values of a variable-length string node could be wrong or unreadable
+      if its length was changed (by 'valdim' in `add.gdsn()`, `setdim.gdsn()`
+      or `write.gdsn()`), usually after more data were appended
+
+    o appending data to a variable-length string node saved by a version
+      without the offset index could result in wrong values in random access,
+      if its compression method or dimension had been changed by
+      `compression.gdsn()` or `setdim.gdsn()` before
+
+    o after `write.gdsn(node, val, start, count)` replaced strings in a
+      variable-length string node, reading the node could return wrong
+      strings until the file was opened again; if the new strings were
+      shorter, data appended after reopening the file made the node unreadable
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

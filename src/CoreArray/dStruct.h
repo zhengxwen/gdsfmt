@@ -90,7 +90,12 @@ namespace CoreArray
 		bool Lookup(C_Int64 Index, C_Int64 &OutIndex, SIZE64 &OutPos) const;
 
 		/// record the byte offset of element Index, a multiple of STRIDE
+		/** It is ignored if the checkpoint before it is missing. **/
 		void Store(C_Int64 Index, SIZE64 Pos);
+
+		/// record the checkpoints of Cnt new elements of ElmSize bytes each,
+		/// which start at element Index and byte offset Pos
+		void StoreFixed(C_Int64 Index, C_Int64 Cnt, SIZE64 Pos, ssize_t ElmSize);
 
 		/// add Delta to every checkpoint that sits after element Index
 		/** An in-place overwrite whose encoded length changed moves everything

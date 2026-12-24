@@ -3087,9 +3087,12 @@ void CdBlockStream::SetSize(SIZE64 NewSize)
 		else if (NewSize < fBlockCapacity)
 			fCollection._DecStreamSize(*this, NewSize);
 		fBlockSize = NewSize;
-		if (fPosition > NewSize)
+		// also when fPosition == NewSize: 'fCurrent' may be a block that has
+		// just been released, and writing to it would damage other data
+		if (fPosition >= NewSize)
 		{
 			fPosition = NewSize;
+			fCurrent = NULL;
 			fCurrent = _FindCur(fPosition);
 		}
 		fNeedSyncSize = true;

@@ -55,23 +55,43 @@ bool CdVarLenIndex::Lookup(C_Int64 Index, C_Int64 &OutIndex, SIZE64 &OutPos) con
 	C_Int64 avail = fStream->GetSize() / GDS_POS_SIZE;
 	if (i > avail) i = avail;
 	if (i < 1) return false;
-	fStream->SetPosition((i-1)*GDS_POS_SIZE);
-	TdGDSPos pos;
-	BYTE_LE<CdStream>(fStream) >> pos;
-	OutIndex = i * STRIDE;
-	OutPos = pos;
-	return true;
+	for (; i >= 1; i--)
+	{
+		fStream->SetPosition((i-1)*GDS_POS_SIZE);
+		TdGDSPos pos;
+		BYTE_LE<CdStream>(fStream) >> pos;
+		// an element takes at least one byte, so a smaller offset is a gap
+		// left by an earlier version (see Store)
+		if (SIZE64(pos) >= i * STRIDE)
+		{
+			OutIndex = i * STRIDE;
+			OutPos = pos;
+			return true;
+		}
+	}
+	return false;
 }
 
 void CdVarLenIndex::Store(C_Int64 Index, SIZE64 Pos)
 {
 	if (!fStream || (Index < STRIDE)) return;
 	SIZE64 at = (Index / STRIDE - 1) * GDS_POS_SIZE;
+	// never leave a gap: the table can be shorter than the data (e.g., data
+	// written by a version without the table), and it then stays as it is
+	if (at > fStream->GetSize()) return;
 	// grow first: CdBlockStream refuses a seek past its end
 	if (fStream->GetSize() < at + GDS_POS_SIZE)
 		fStream->SetSize(at + GDS_POS_SIZE);
 	fStream->SetPosition(at);
 	BYTE_LE<CdStream>(fStream) << TdGDSPos(Pos);
+}
+
+void CdVarLenIndex::StoreFixed(C_Int64 Index, C_Int64 Cnt, SIZE64 Pos,
+	ssize_t ElmSize)
+{
+	if (!fStream) return;
+	for (C_Int64 t = (Index/STRIDE + 1)*STRIDE; t <= Index + Cnt; t += STRIDE)
+		Store(t, Pos + (t - Index)*ElmSize);
 }
 
 void CdVarLenIndex::Shift(C_Int64 Index, SIZE64 Delta)
@@ -86,6 +106,7 @@ void CdVarLenIndex::Shift(C_Int64 Index, SIZE64 Delta)
 		fStream->SetPosition(at);
 		TdGDSPos pos;
 		BYTE_LE<CdStream>(fStream) >> pos;
+		if (SIZE64(pos) < i * STRIDE) continue;  // a gap, see Lookup
 		fStream->SetPosition(at);
 		BYTE_LE<CdStream>(fStream) << TdGDSPos(SIZE64(pos) + Delta);
 	}
@@ -1023,6 +1044,11 @@ void CdAllocArray::ResetDim(const C_Int32 DimLen[], int DCnt)
 	C_Int64 TotCnt = 1;
 	for (int i=0; i < DCnt; i++)
 		TotCnt = CheckedMulDim(TotCnt, DimLen[i], "CdAllocArray::ResetDim", i);
+
+	// compressed data cannot be changed: fail before anything is modified
+	if ((TotCnt != fTotalCount) && fPipeInfo && fAllocator.BufStream() &&
+			!fPipeInfo->WriteMode(*fAllocator.BufStream()))
+		throw ErrAllocWrite();
 
 	if (TotCnt > fTotalCount)
 	{
