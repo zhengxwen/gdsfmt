@@ -112,6 +112,8 @@ namespace CoreArray
 			return (new CdVL_Int)->AssignPipe(*this);
 		}
 
+		/// set the length of the specified dimension
+		virtual void SetDLen(int I, C_Int32 Value) { _SetDLenVarLen(I, Value); }
 		/// append new data from an iterator
 		virtual void AppendIter(CdIterator &I, C_Int64 Count);
 		/// get a list of CdBlockStream owned by this object, except fGDSStream
@@ -135,6 +137,10 @@ namespace CoreArray
 		virtual void Saving(CdWriter &Writer);
 		/// get the size in byte corresponding to the count 'Num'
 		virtual SIZE64 AllocSize(C_Int64 Num);
+		/// append n zeros
+		virtual void IterInit(CdIterator &I, SIZE64 n);
+		/// remove the last n elements
+		virtual void IterDone(CdIterator &I, SIZE64 n);
 		/// set stream position to the corresponding array index
 		void SetStreamPos(C_Int64 idx);
 	};
@@ -360,6 +366,8 @@ namespace CoreArray
 			return (new CdVL_UInt)->AssignPipe(*this);
 		}
 
+		/// set the length of the specified dimension
+		virtual void SetDLen(int I, C_Int32 Value) { _SetDLenVarLen(I, Value); }
 		/// append new data from an iterator
 		virtual void AppendIter(CdIterator &I, C_Int64 Count);
 		/// get a list of CdBlockStream owned by this object, except fGDSStream
@@ -383,6 +391,10 @@ namespace CoreArray
 		virtual void Saving(CdWriter &Writer);
 		/// get the size in byte corresponding to the count 'Num'
 		virtual SIZE64 AllocSize(C_Int64 Num);
+		/// append n zeros
+		virtual void IterInit(CdIterator &I, SIZE64 n);
+		/// remove the last n elements
+		virtual void IterDone(CdIterator &I, SIZE64 n);
 		/// set stream position to the corresponding array index
 		void SetStreamPos(C_Int64 idx);
 	};

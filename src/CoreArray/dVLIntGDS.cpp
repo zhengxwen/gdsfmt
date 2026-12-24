@@ -216,6 +216,28 @@ SIZE64 CdVL_Int::AllocSize(C_Int64 Num)
 	return fCurStreamPosition;
 }
 
+void CdVL_Int::IterInit(CdIterator &I, SIZE64 n)
+{
+	if ((I.Ptr == fTotalCount) && (n > 0))
+	{
+		fAllocator.ZeroFill(fTotalStreamSize, n);
+		fPersistIndex.StoreFixed(fTotalCount, n, fTotalStreamSize, 1);
+		fTotalStreamSize += n;
+		fNeedUpdate = true;
+	}
+}
+
+void CdVL_Int::IterDone(CdIterator &I, SIZE64 n)
+{
+	if ((I.Ptr + n == fTotalCount) && (n > 0))
+	{
+		SetStreamPos(I.Ptr);
+		fTotalStreamSize = fCurStreamPosition;
+		fPersistIndex.Truncate(I.Ptr);
+		fNeedUpdate = true;
+	}
+}
+
 void CdVL_Int::SetStreamPos(C_Int64 idx)
 {
 	if (fCurIndex == idx)
@@ -454,6 +476,28 @@ SIZE64 CdVL_UInt::AllocSize(C_Int64 Num)
 		return fTotalStreamSize + (Num - fTotalCount);
 	SetStreamPos(Num);
 	return fCurStreamPosition;
+}
+
+void CdVL_UInt::IterInit(CdIterator &I, SIZE64 n)
+{
+	if ((I.Ptr == fTotalCount) && (n > 0))
+	{
+		fAllocator.ZeroFill(fTotalStreamSize, n);
+		fPersistIndex.StoreFixed(fTotalCount, n, fTotalStreamSize, 1);
+		fTotalStreamSize += n;
+		fNeedUpdate = true;
+	}
+}
+
+void CdVL_UInt::IterDone(CdIterator &I, SIZE64 n)
+{
+	if ((I.Ptr + n == fTotalCount) && (n > 0))
+	{
+		SetStreamPos(I.Ptr);
+		fTotalStreamSize = fCurStreamPosition;
+		fPersistIndex.Truncate(I.Ptr);
+		fNeedUpdate = true;
+	}
 }
 
 void CdVL_UInt::SetStreamPos(C_Int64 idx)

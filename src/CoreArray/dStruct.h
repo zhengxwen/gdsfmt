@@ -616,6 +616,9 @@ namespace CoreArray
 			if (fTotalCount + Cnt > TdTraits<C_Int32>::Max())
 				_CheckAppendLen(Cnt);
 		}
+		/// SetDLen() of a container whose elements take different numbers of
+		/// bytes: only the first dimension can change once there is data
+		void _SetDLenVarLen(int I, C_Int32 Value);
 		/// get the pointer corresponding to 'DimI'
 		SIZE64 _IndexPtr(const C_Int32 DimI[]);
 		/// assign values to fDimension

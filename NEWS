@@ -89,6 +89,11 @@ BUG FIXES
       strings until the file was opened again; if the new strings were
       shorter, data appended after reopening the file made the node unreadable
 
+    o changing the length of a "vl_int" or "vl_uint" node (by 'valdim' in
+      `add.gdsn()`, `setdim.gdsn()` or `write.gdsn()`) could overwrite its
+      data or make it unreadable; `setdim.gdsn(, permute=TRUE)` now gives an
+      error if any dimension other than the last one is changed
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

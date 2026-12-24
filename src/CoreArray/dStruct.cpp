@@ -957,6 +957,8 @@ static const char *ERR_DIM_INDEX_VAL = "Invalid %d-th dimension size: %d.";
 static const char *ERR_APPEND_SV     = "Invalid 'InSV' in 'CdAllocArray::Append'.";
 static const char *ERR_APPEND_LEN    =
 	"Too many elements to append: the length of the last dimension (in R) should not be greater than %d.";
+static const char *ERR_SETDLEN_VARLEN =
+	"Only the last dimension (in R) can be resized, since the elements are of variable length.";
 static const char *ERR_PACKED_MODE   = "Invalid packed/compression method '%s'.";
 static const char *ERR_SETELMSIZE    = "CdAllocArray::SetElmSize, Invalid parameter.";
 static const char *ERR_TOT_OVERFLOW  = "%s: total element count overflows C_Int64 (dim %d: %d).";
@@ -1591,6 +1593,18 @@ void CdAllocArray::_CheckSetDLen(int I, C_Int32 Value)
 		throw ErrArray(ERR_DIM_INDEX_VAL, I, Value);
 	if ((Value == 0) && (I > 0))
 		throw ErrArray(ERR_DIM_INDEX_VAL, I, Value);
+}
+
+void CdAllocArray::_SetDLenVarLen(int I, C_Int32 Value)
+{
+	_CheckSetDLen(I, Value);
+	if (fDimension[I].DimLen == Value) return;
+	if ((I > 0) && (fTotalCount > 0))
+		throw ErrArray(ERR_SETDLEN_VARLEN);
+	TArrayDim D;
+	GetDim(D);
+	D[I] = Value;
+	ResetDim(D, DimCnt());
 }
 
 void CdAllocArray::_CheckAppendLen(C_Int64 Cnt) const
