@@ -65,6 +65,11 @@ BUG FIXES
       be loaded after the file was opened again, or had far fewer elements;
       it now gives an error before writing any data
 
+    o changing the compression method of an existing "vl_int" or "vl_uint"
+      node by `compression.gdsn()` lost the last part of the data without an
+      error, unless every value took one byte (e.g., from -64 to 63 for
+      "vl_int")
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

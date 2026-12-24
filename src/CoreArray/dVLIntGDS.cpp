@@ -207,6 +207,15 @@ void CdVL_Int::Saving(CdWriter &Writer)
 	}
 }
 
+SIZE64 CdVL_Int::AllocSize(C_Int64 Num)
+{
+	// a new element is zero, which takes one byte
+	if (Num >= fTotalCount)
+		return fTotalStreamSize + (Num - fTotalCount);
+	SetStreamPos(Num);
+	return fCurStreamPosition;
+}
+
 void CdVL_Int::SetStreamPos(C_Int64 idx)
 {
 	if (fCurIndex == idx)
@@ -436,6 +445,15 @@ void CdVL_UInt::Saving(CdWriter &Writer)
 		fIndexingID = fPersistIndex.Stream()->ID();
 		Writer[CdVarLenIndex::VarName()] << fIndexingID;
 	}
+}
+
+SIZE64 CdVL_UInt::AllocSize(C_Int64 Num)
+{
+	// a new element is zero, which takes one byte
+	if (Num >= fTotalCount)
+		return fTotalStreamSize + (Num - fTotalCount);
+	SetStreamPos(Num);
+	return fCurStreamPosition;
 }
 
 void CdVL_UInt::SetStreamPos(C_Int64 idx)

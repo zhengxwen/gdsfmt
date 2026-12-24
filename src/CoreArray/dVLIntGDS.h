@@ -133,6 +133,8 @@ namespace CoreArray
 		virtual void Loading(CdReader &Reader, TdVersion Version);
 		/// saving function for serialization
 		virtual void Saving(CdWriter &Writer);
+		/// get the size in byte corresponding to the count 'Num'
+		virtual SIZE64 AllocSize(C_Int64 Num);
 		/// set stream position to the corresponding array index
 		void SetStreamPos(C_Int64 idx);
 	};
@@ -379,6 +381,8 @@ namespace CoreArray
 		virtual void Loading(CdReader &Reader, TdVersion Version);
 		/// saving function for serialization
 		virtual void Saving(CdWriter &Writer);
+		/// get the size in byte corresponding to the count 'Num'
+		virtual SIZE64 AllocSize(C_Int64 Num);
 		/// set stream position to the corresponding array index
 		void SetStreamPos(C_Int64 idx);
 	};
