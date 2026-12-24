@@ -373,6 +373,9 @@ namespace CoreArray
 		void SpSetPos(C_Int64 idx, CdAllocator &Allocator, C_Int64 TotalCount);
 		/// append a checkpoint naming element Index at byte offset Pos
 		void SpStoreIndex(C_Int64 Index, SIZE64 Pos);
+		/// keep the first Num of TotalCount elements, Num < TotalCount
+		void SpTruncate(C_Int64 Num, CdAllocator &Allocator,
+			C_Int64 TotalCount);
 
 	private:
 		/// load array indices for random access
@@ -500,6 +503,12 @@ namespace CoreArray
 			}
 		}
 
+		/// set the length of the specified dimension
+		virtual void SetDLen(int I, C_Int32 Value)
+		{
+			this->_SetDLenVarLen(I, Value);
+		}
+
 		/// append new data from an iterator
 		/** Records are variable-length, so the byte range holding a span of
 		 *  elements is found by walking the record stream. Two containers of
@@ -524,12 +533,32 @@ namespace CoreArray
 
 	protected:
 		/// get the size in byte corresponding to the count 'Num'
-		virtual SIZE64 AllocSize(C_Int64 Num)
+		/** Only the size of all records is meaningful: new zeros are kept in
+		 *  memory first, and shrinking the array goes through IterDone(),
+		 *  which has already left out the records removed. **/
+		virtual SIZE64 AllocSize(C_Int64)
 		{
-			if (Num >= this->fTotalCount)
-				return fTotalStreamSize;
-			else
-				return CdArray<SP_TYPE>::AllocSize(Num);
+			return fTotalStreamSize;
+		}
+
+		/// append n zeros
+		virtual void IterInit(CdIterator &I, SIZE64 n)
+		{
+			if ((I.Ptr == this->fTotalCount) && (n > 0))
+			{
+				fNumZero += n;
+				this->fNeedUpdate = true;
+			}
+		}
+
+		/// remove the last n elements
+		virtual void IterDone(CdIterator &I, SIZE64 n)
+		{
+			if ((I.Ptr + n == this->fTotalCount) && (n > 0))
+			{
+				SpTruncate(I.Ptr, this->fAllocator, this->fTotalCount);
+				this->fNeedUpdate = true;
+			}
 		}
 
 		/// loading function for serialization

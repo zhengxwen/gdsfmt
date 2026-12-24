@@ -253,6 +253,36 @@ void CdSpExStruct::SpStoreIndex(C_Int64 Index, SIZE64 Pos)
 	fNumIndex ++;
 }
 
+void CdSpExStruct::SpTruncate(C_Int64 Num, CdAllocator &Allocator,
+	C_Int64 TotalCount)
+{
+	if (TotalCount - Num <= fNumZero)
+	{
+		// only the zeros in memory go
+		fNumZero -= TotalCount - Num;
+		return;
+	}
+	SpWriteZero(Allocator);
+	// cut at the record holding element Num; if Num is inside a run of zeros,
+	// the zeros before it go back into memory
+	SpSetPos(Num, Allocator, TotalCount);
+	fTotalStreamSize = fCurStreamPosition;
+	fNumZero = Num - fCurIndex;
+	// the checkpoints must never point beyond the data
+	if (fIndexingStream && (fNumIndex > 0))
+	{
+		LoadArrayIndex();
+		C_Int64 n = fNumIndex;
+		while ((n > 0) && (fArrayIndex[n-1] > fCurIndex)) n --;
+		if (n < fNumIndex)
+		{
+			fIndexingStream->SetSize(n * (sizeof(SIZE64) + GDS_POS_SIZE));
+			fArrayIndex.resize(n);
+			fNumIndex = n;
+		}
+	}
+}
+
 void CdSpExStruct::LoadArrayIndex()
 {
 	if (fArrayIndex.empty())

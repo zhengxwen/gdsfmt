@@ -94,6 +94,10 @@ BUG FIXES
       data or make it unreadable; `setdim.gdsn(, permute=TRUE)` now gives an
       error if any dimension other than the last one is changed
 
+    o changing the length of a sparse node (by 'valdim' in `add.gdsn()`,
+      `setdim.gdsn()` or `write.gdsn()`) could damage its data; as above,
+      `setdim.gdsn(, permute=TRUE)` can only change the last dimension
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------
