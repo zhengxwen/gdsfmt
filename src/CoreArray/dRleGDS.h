@@ -653,6 +653,7 @@ namespace CoreArray
 		 *  ends inside of is decoded. **/
 		virtual void AppendIter(CdIterator &I, C_Int64 Count)
 		{
+			this->_CheckAppend(Count);
 			if ((Count > 0) && (typeid(*this) == typeid(*I.Handler)) &&
 				(I.Handler != this) && this->fAllocator.BufStream())
 			{

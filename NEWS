@@ -60,6 +60,11 @@ BUG FIXES
       it now gives the error "Should not copy the node(s) into its sub
       folder."
 
+    o appending data to a node saved an incorrect dimension without an error
+      if the length of the last dimension exceeded 2^31-1: the node could not
+      be loaded after the file was opened again, or had far fewer elements;
+      it now gives an error before writing any data
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

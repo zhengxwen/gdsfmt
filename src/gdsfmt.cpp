@@ -1507,6 +1507,21 @@ static void RleAppendStr(CdAbstractArray *Obj, SEXP Values, SEXP Lengths)
 		Obj->Append(&Buf[0], Buf.size(), svStrUTF8);
 }
 
+/// Check the length of the last dimension before appending Cnt elements
+static void CheckAppendCount(CdAbstractArray *Obj, C_Int64 Cnt)
+{
+	// the length of the growing dimension is a 32-bit integer
+	C_Int64 ElmCnt = 1;
+	for (int i=1; i < Obj->DimCnt(); i++)
+		ElmCnt *= Obj->GetDLen(i);
+	if ((ElmCnt > 0) && ((Obj->TotalCount() + Cnt) / ElmCnt > INT32_MAX))
+	{
+		throw ErrGDSFmt(
+			"Too many elements in 'val': the length of the last dimension "
+			"should not be greater than %d.", INT32_MAX);
+	}
+}
+
 /// Append the elements of an object of class "rle"
 /** The elements are not expanded in memory all at once. Nothing is written if
  *  the array cannot hold them.
@@ -1514,16 +1529,7 @@ static void RleAppendStr(CdAbstractArray *Obj, SEXP Values, SEXP Lengths)
 static void RleAppend(CdAbstractArray *Obj, SEXP Values, SEXP Lengths,
 	C_Int64 Total, bool Check)
 {
-	// the length of the growing dimension is a 32-bit integer
-	C_Int64 ElmCnt = 1;
-	for (int i=1; i < Obj->DimCnt(); i++)
-		ElmCnt *= Obj->GetDLen(i);
-	if ((ElmCnt > 0) && ((Obj->TotalCount() + Total) / ElmCnt > INT32_MAX))
-	{
-		throw ErrGDSFmt(
-			"Too many elements in 'val': the length of the last dimension "
-			"should not be greater than %d.", INT32_MAX);
-	}
+	CheckAppendCount(Obj, Total);
 	if (Total <= 0) return;
 
 	C_SVType sv = Obj->SVType();
@@ -2864,6 +2870,8 @@ COREARRAY_DLL_EXPORT SEXP gdsObjAppend2(SEXP Node, SEXP Src, SEXP AllowBlock)
 			if (Array == NULL)
 				throw ErrGDSFmt("'val' should be array-oriented data!");
 			C_Int64 Count = Array->TotalCount();
+			// before writing anything
+			CheckAppendCount(Obj, Count);
 			CdIterator I = Array->IterBegin();
 			// a node appended to itself would be read and written through
 			// one stream by a block copy, so it goes element by element

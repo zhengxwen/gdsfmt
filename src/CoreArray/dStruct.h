@@ -603,6 +603,14 @@ namespace CoreArray
 		void _CheckRect(const C_Int32 *Start, const C_Int32 *Length);
 		/// check the validity when ::SetDLen is called
 		void _CheckSetDLen(int I, C_Int32 Value);
+		/// check the length of the growing dimension before Cnt elements are
+		/// appended; if it is too large, throw an error with nothing written
+		COREARRAY_INLINE void _CheckAppend(C_Int64 Cnt) const
+		{
+			// quick, since the length is never greater than the total count
+			if (fTotalCount + Cnt > TdTraits<C_Int32>::Max())
+				_CheckAppendLen(Cnt);
+		}
 		/// get the pointer corresponding to 'DimI'
 		SIZE64 _IndexPtr(const C_Int32 DimI[]);
 		/// assign values to fDimension
@@ -614,6 +622,9 @@ namespace CoreArray
 		void _SetFlushEvent();
 
 	private:
+		/// called by _CheckAppend
+		void _CheckAppendLen(C_Int64 Cnt) const;
+
 		TdGDSBlockID vAllocID;
 		CdBlockStream *vAllocStream;
 		SIZE64 vAlloc_Ptr, vCnt_Ptr;
@@ -882,6 +893,7 @@ namespace CoreArray
 		virtual const void *Append(const void *Buffer, ssize_t Cnt, C_SVType InSV)
 		{
 			if (Cnt <= 0) return Buffer;
+			_CheckAppend(Cnt);
 			_SetLargeBuffer();
 			CdIterator I = IterEnd();
 			switch (InSV)

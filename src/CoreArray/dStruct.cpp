@@ -934,6 +934,8 @@ static const char *ERR_INV_DIM_INDEX = "%s: Invalid index of dimentions (%d).";
 static const char *ERR_DIM_INDEX     = "Invalid dimension index.";
 static const char *ERR_DIM_INDEX_VAL = "Invalid %d-th dimension size: %d.";
 static const char *ERR_APPEND_SV     = "Invalid 'InSV' in 'CdAllocArray::Append'.";
+static const char *ERR_APPEND_LEN    =
+	"Too many elements to append: the length of the last dimension (in R) should not be greater than %d.";
 static const char *ERR_PACKED_MODE   = "Invalid packed/compression method '%s'.";
 static const char *ERR_SETELMSIZE    = "CdAllocArray::SetElmSize, Invalid parameter.";
 static const char *ERR_TOT_OVERFLOW  = "%s: total element count overflows C_Int64 (dim %d: %d).";
@@ -1401,6 +1403,7 @@ const void *CdAllocArray::Append(const void *Buffer, ssize_t Cnt, C_SVType InSV)
 {
 	if (Cnt <= 0) return Buffer;
 	if (!COREARRAY_SV_VALID(InSV)) throw ErrArray(ERR_APPEND_SV);
+	_CheckAppend(Cnt);
 
 	// writing
 	_SetLargeBuffer();
@@ -1424,6 +1427,7 @@ const void *CdAllocArray::Append(const void *Buffer, ssize_t Cnt, C_SVType InSV)
 
 void CdAllocArray::AppendIter(CdIterator &I, C_Int64 Count)
 {
+	_CheckAppend(Count);
 	if (Count >= 65536)
 	{
 		// a container cannot be both ends of a stream copy
@@ -1557,6 +1561,15 @@ void CdAllocArray::_CheckSetDLen(int I, C_Int32 Value)
 		throw ErrArray(ERR_DIM_INDEX_VAL, I, Value);
 	if ((Value == 0) && (I > 0))
 		throw ErrArray(ERR_DIM_INDEX_VAL, I, Value);
+}
+
+void CdAllocArray::_CheckAppendLen(C_Int64 Cnt) const
+{
+	// the length of each dimension is a 32-bit integer in memory and in file
+	const C_Int32 MaxLen = TdTraits<C_Int32>::Max();
+	const SIZE64 n = fDimension.front().DimElmCnt;
+	if ((n > 0) && ((fTotalCount + Cnt) / n > MaxLen))
+		throw ErrArray(ERR_APPEND_LEN, (int)MaxLen);
 }
 
 SIZE64 CdAllocArray::_IndexPtr(const C_Int32 DimI[])

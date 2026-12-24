@@ -414,6 +414,7 @@ namespace CoreArray
 		**/
 		virtual void AppendIter(CdIterator &I, C_Int64 Count)
 		{
+			this->_CheckAppend(Count);
 			if ((Count > 0) && (typeid(*this) == typeid(*I.Handler)))
 			{
 				CdCString<TYPE> *Src = static_cast< CdCString<TYPE>* >(I.Handler);
@@ -919,6 +920,7 @@ namespace CoreArray
 		**/
 		virtual void AppendIter(CdIterator &I, C_Int64 Count)
 		{
+			this->_CheckAppend(Count);
 			if ((Count > 0) && (typeid(*this) == typeid(*I.Handler)))
 			{
 				CdString<TYPE> *Src = static_cast< CdString<TYPE>* >(I.Handler);

@@ -209,6 +209,7 @@ namespace CoreArray
 		virtual const void *Append(const void *Buffer, ssize_t Cnt, C_SVType InSV)
 		{
 			if (Cnt <= 0) return Buffer;
+			this->_CheckAppend(Cnt);
 
 			// writing
 			this->_SetLargeBuffer();
@@ -270,6 +271,7 @@ namespace CoreArray
 		/// append new data from an iterator
 		virtual void AppendIter(CdIterator &I, C_Int64 Count)
 		{
+			this->_CheckAppend(Count);
 			// a container cannot be both ends of a stream copy
 			if ((Count >= 65536) && (typeid(*this) == typeid(*I.Handler)) &&
 				(I.Handler != this))

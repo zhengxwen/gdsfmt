@@ -508,6 +508,7 @@ namespace CoreArray
 		**/
 		virtual void AppendIter(CdIterator &I, C_Int64 Count)
 		{
+			this->_CheckAppend(Count);
 			if ((Count >= 65536) && (typeid(*this) == typeid(*I.Handler)) &&
 				this->fAllocator.BufStream())
 			{
