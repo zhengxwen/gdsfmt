@@ -956,9 +956,9 @@ static const char *ERR_DIM_INDEX     = "Invalid dimension index.";
 static const char *ERR_DIM_INDEX_VAL = "Invalid %d-th dimension size: %d.";
 static const char *ERR_APPEND_SV     = "Invalid 'InSV' in 'CdAllocArray::Append'.";
 static const char *ERR_APPEND_LEN    =
-	"Too many elements to append: the length of the last dimension (in R) should not be greater than %d.";
+	"Too many elements to append: the length of the dimension along which data are appended should not be greater than %d.";
 static const char *ERR_SETDLEN_VARLEN =
-	"Only the last dimension (in R) can be resized, since the elements are of variable length.";
+	"Only the dimension along which data are appended can be resized, since the elements are of variable length.";
 static const char *ERR_PACKED_MODE   = "Invalid packed/compression method '%s'.";
 static const char *ERR_SETELMSIZE    = "CdAllocArray::SetElmSize, Invalid parameter.";
 static const char *ERR_TOT_OVERFLOW  = "%s: total element count overflows C_Int64 (dim %d: %d).";
