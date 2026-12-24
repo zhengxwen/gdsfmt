@@ -1241,6 +1241,10 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 		if ((fTotalCount>0) && (vAllocStream!=NULL) && (fGDSStream!=NULL))
 		{
 			Synchronize();
+			// Synchronize() may have nothing to update, but the data still in
+			// the buffer have to be written now: 'fAllocator' is replaced
+			// below, which would write them over the new data
+			if (fAllocator.BufStream()) fAllocator.BufStream()->FlushWrite();
 
 			if (fPipeInfo) delete fPipeInfo;
 			fPipeInfo = dStreamPipeMgr.Match(*this, Mode);

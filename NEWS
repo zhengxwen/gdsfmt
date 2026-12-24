@@ -70,6 +70,11 @@ BUG FIXES
       error, unless every value took one byte (e.g., from -64 to 63 for
       "vl_int")
 
+    o changing the compression method of a node of any storage type by
+      `compression.gdsn()` could damage its data, when the data had just been
+      written by `write.gdsn()` or `setdim.gdsn()` and were still in the
+      memory buffer
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------
