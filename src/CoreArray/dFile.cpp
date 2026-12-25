@@ -1578,10 +1578,16 @@ void CdGDSFolder::DeleteObj(int Index, bool force)
 
 	if (it->Obj != NULL)
 	{
-		CdBlockStream *stream = it->Obj->fGDSStream;
+		// the IDs of its streams, since the streams may not exist after the
+		// object is released
+		vector<TdGDSBlockID> ID;
+		if (it->Obj->fGDSStream)
+			ID.push_back(it->Obj->fGDSStream->ID());
 
 		vector<const CdBlockStream*> BL;
 		it->Obj->GetOwnBlockStream(BL);
+		for (size_t i=0; i < BL.size(); i++)
+			ID.push_back(BL[i]->ID());
 
 		// check whether it is a folder
 		if (dynamic_cast<CdGDSFolder*>(it->Obj))
@@ -1605,13 +1611,14 @@ void CdGDSFolder::DeleteObj(int Index, bool force)
 
 		if (fGDSStream)
 		{
-			if (stream)
-				fGDSStream->Collection().DeleteBlockStream(stream->ID());
-
-			vector<const CdBlockStream*>::iterator i;
-			for (i=BL.begin(); i != BL.end(); i++)
+			// no error can be given here, since the object has been released;
+			// if the file is damaged, an ID may be used more than once, and
+			// then the stream has been deleted already
+			CdBlockCollection &Collection = fGDSStream->Collection();
+			for (size_t i=0; i < ID.size(); i++)
 			{
-				fGDSStream->Collection().DeleteBlockStream((*i)->ID());
+				if (Collection.HaveID(ID[i]))
+					Collection.DeleteBlockStream(ID[i]);
 			}
 		}
 	}
@@ -1897,65 +1904,43 @@ void CdGDSFolder::_LoadItem(TNode &I)
 		CdBlockStream *IStream = fGDSStream->Collection()[I.StreamID];
 		CdReader Reader(IStream, &GDSFile()->Log());
 
+		// a label, a folder, a virtual folder linking to another GDS file, or a
+		// stream container is saved without its class name
+		CdGDSObj *vObj = NULL;
 		if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_LABEL))
+			vObj = new CdGDSLabel;
+		else if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_FOLDER))
+			vObj = new CdGDSFolder;
+		else if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_VIRTUAL_FOLDER))
+			vObj = new CdGDSVirtualFolder;
+		else if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_STREAM))
+			vObj = new CdGDSStreamContainer;
+
+		if (vObj)
 		{
-			// it is a label
-			CdGDSLabel *vObj = new CdGDSLabel;
 			vObj->fFolder = this;
-			I.Obj = vObj;
-
-			Reader.BeginNameSpace();
-			_INTERNAL::CdObject_LoadStruct(*vObj, Reader, 0x100);
-			Reader.EndStruct();
-
-			/// todo: check
+			// the object holds a reference to its stream from now on, which its
+			// destructor releases even if loading fails and the object is deleted
 			vObj->fGDSStream = IStream;
 			IStream->AddRef();
-
-		} else if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_FOLDER))
-		{
-			// it is a GDS folder
-			CdGDSFolder *vObj = new CdGDSFolder;
-			vObj->fFolder = this;
 			I.Obj = vObj;
 
-			Reader.BeginNameSpace();
-			vObj->LoadStruct(Reader, COREARRAY_CLASS_VERSION);
-			Reader.EndStruct();
-
-			/// todo: check
-			vObj->fGDSStream = IStream;
-			IStream->AddRef();
-
-		} else if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_VIRTUAL_FOLDER))
-		{
-			// it is a virtual folder linking to another GDS file
-			CdGDSVirtualFolder *vObj = new CdGDSVirtualFolder;
-			vObj->fFolder = this;
-			I.Obj = vObj;
-
-			Reader.BeginNameSpace();
-			vObj->LoadStruct(Reader, COREARRAY_CLASS_VERSION);
-			Reader.EndStruct();
-
-			/// todo: check
-			vObj->fGDSStream = IStream;
-			IStream->AddRef();
-
-		} else if (I.IsFlagType(CdGDSFolder::TNode::FLAG_TYPE_STREAM))
-		{
-			// it is a stream container
-			CdGDSStreamContainer *vObj = new CdGDSStreamContainer;
-			vObj->fFolder = this;
-			I.Obj = vObj;
-
-			/// todo: check
-			vObj->fGDSStream = IStream;
-			IStream->AddRef();
-
-			Reader.BeginNameSpace();
-			vObj->LoadStruct(Reader, COREARRAY_CLASS_VERSION);
-			Reader.EndStruct();
+			try {
+				Reader.BeginNameSpace();
+				_INTERNAL::CdObject_LoadStruct(*vObj, Reader,
+					COREARRAY_CLASS_VERSION);
+				Reader.EndStruct();
+			}
+			catch (exception &E)
+			{
+				// not a partially loaded object, e.g., a folder without some of
+				// its nodes, which could be saved to the file afterwards
+				delete vObj;
+				I.Obj = new CdGDSUnknown;
+				I.Obj->fFolder = this;
+				I.Obj->AddRef();
+				throw;
+			}
 
 		} else {
 			// it is a class object
