@@ -3656,6 +3656,12 @@ void CdBlockCollection::DeleteBlockStream(TdGDSBlockID id)
 			fUnuse = (*it)->fList;
 			(*it)->fList = NULL;
 		}
+		// in a damaged file, the stream may also belong to another node, which
+		// still uses it: it is an empty stream now
+		(*it)->fCurrent = NULL;
+		(*it)->fPosition = (*it)->fBlockCapacity = 0;
+		(*it)->fBlockSize = 0;
+		(*it)->fNeedSyncSize = false;
 		// remove
 		(*it)->Release();
 		fBlockList.erase(it);
