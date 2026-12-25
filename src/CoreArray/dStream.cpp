@@ -1789,6 +1789,8 @@ static const C_UInt8 LZ4_MAGIC_HEADER[LZ4_MAGIC_HEADER_SIZE] =
 	{ 'L', 'Z', '4', '_', 'R', 'A', 0x10 };
 static const char *ERR_LZ4_COMPRESSING =
 	"Internal error in CdLZ4Encoder_RA::Compressing().";
+static const char *ERR_LZ4_RA_BLOCK =
+	"Invalid LZ4 block for random access";
 
 CdLZ4Encoder_RA::CdLZ4Encoder_RA(CdStream &Dest, TLevel Level, TBlockSize BK):
 	CdRA_Write(this, BK), CdBaseLZ4Stream(Dest), CdRecodeLevel(Level)
@@ -1995,7 +1997,11 @@ void CdLZ4Encoder_RA::CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count)
 	if (dynamic_cast<CdLZ4Decoder_RA*>(&Source))
 	{
 		CdLZ4Decoder_RA *Src = static_cast<CdLZ4Decoder_RA*>(&Source);
-		if ((Src->SizeType() == SizeType()) && (Src->fVersion == fVersion))
+		// clMin stores the data as they are, and the reader takes the level
+		// from the stream header, so such blocks cannot be mixed with others
+		const bool SameCoding = (Src->fLevel == clMin) == (fLevel == clMin);
+		if ((Src->SizeType() == SizeType()) && (Src->fVersion == fVersion) &&
+			SameCoding)
 		{
 			Src->SetPosition(Pos);
 			if (Count < 0)
@@ -2029,7 +2035,10 @@ void CdLZ4Encoder_RA::CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count)
 					{
 						fCurBlockLZ4Size = 0;
 						Compressing(LZ4RA_RAW_BUFFER_SIZE - fUnusedRawSize);
-						fHasInitWriteBlock = false;
+						// Compressing() does not finish the block if the raw
+						// buffer is empty, i.e., all data have been compressed
+						DoneWriteBlock();
+						fCurBlockLZ4Size = fBlockLZ4Size;
 					}
 					// determine start and size
 					SIZE64 Start = Src->fCB_ZStart;
@@ -2116,6 +2125,8 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 	            CntRaw = decBytes;
 	            pRaw = fRawBuffer[_IdxRaw];
 	        } else {
+				if (Len > LZ4RA_RAW_BUFFER_SIZE)
+					throw ELZ4Error(ERR_LZ4_RA_BLOCK);
 				fStream->ReadData(fRawBuffer[_IdxRaw], Len);
 				fStreamPos += sizeof(Len) + Len;
 	            CntRaw = Len;
@@ -2143,7 +2154,7 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 				else
 					break;
 			} else if (b > fCB_UZSize)
-				throw ELZ4Error("Invalid LZ4 block for random access");
+				throw ELZ4Error(ERR_LZ4_RA_BLOCK);
 		}
 	}
 

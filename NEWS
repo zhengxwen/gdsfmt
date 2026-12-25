@@ -66,6 +66,12 @@ BUG FIXES
       position when 'node' was not compressed and had been read before, or
       when 'val' was 'node' itself
 
+    o `append.gdsn(node, val)` with a GDS node 'val', both compressed by
+      "LZ4_RA", could make 'node' unreadable without an error: when only one
+      of them had the level "LZ4_RA.min", or when the data already written to
+      'node' were a multiple of 65024 bytes (e.g., 16256 integers); reading
+      such a node could also crash R
+
     o `assign.gdsn(node, node)` emptied 'node'; it now leaves 'node' as it is
 
     o `copyto.gdsn(node, source)` with 'node' being the folder 'source' itself
