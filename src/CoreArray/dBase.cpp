@@ -531,8 +531,13 @@ CdBufStream::CdBufStream(CdStream *vStream, ssize_t vBufSize): CdRef()
 
 CdBufStream::~CdBufStream()
 {
-	ClearPipe();
-	FlushWrite();
+	// no exception from a destructor, which would terminate the program; call
+	// FlushWrite() before to get the error
+	while (!_PipeItems.empty())
+	{
+		try { PopPipe(); } catch (...) { }
+	}
+	try { FlushWrite(); } catch (...) { }
 	if (_Stream) { _Stream->Release(); _Stream = NULL; }
 	if (_Buffer) { free((void*)_Buffer); _Buffer = NULL; }
 }
@@ -806,7 +811,13 @@ void CdBufStream::PopPipe()
 		auto_ptr<CdStreamPipe> FC(_PipeItems[L-1]);
 	#endif
 		_PipeItems.pop_back();
-		FlushBuffer();
+		try {
+			FlushBuffer();
+		} catch (...) {
+			_Stream = FC->FreePipe();
+			_BufEnd = _BufStart = _Position = 0;
+			throw;
+		}
 		_Stream = FC->FreePipe();
 		_BufEnd = _BufStart = _Position = 0;
 	}

@@ -398,7 +398,10 @@ namespace CoreArray
 		/// constructor
 		CdSpArray(): CdArray<SP_TYPE>(1), CdSpExStruct(sizeof(ElmTypeEx)) { }
 		/// destructor
-		virtual ~CdSpArray() { SpWriteZero(this->fAllocator); }
+		virtual ~CdSpArray()
+		{
+			try { SpWriteZero(this->fAllocator); } catch (...) { }
+		}
 
     	/// create a new CdSpArray<SP_TYPE> object
 		virtual CdGDSObj *NewObject()

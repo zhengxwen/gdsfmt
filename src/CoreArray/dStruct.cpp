@@ -998,8 +998,11 @@ CdAllocArray::CdAllocArray(ssize_t vElmSize): CdAbstractArray()
 
 CdAllocArray::~CdAllocArray()
 {
-	CloseWriter();
-	if (fGDSStream) Synchronize();
+	// CdGDSFile::CloseFile() has done it before to get the error
+	try {
+		CloseWriter();
+		if (fGDSStream) Synchronize();
+	} catch (...) { }
 }
 
 bool CdAllocArray::Empty()

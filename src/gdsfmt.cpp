@@ -465,11 +465,13 @@ COREARRAY_DLL_EXPORT SEXP gdsOpenGDS(SEXP FileName, SEXP ReadOnly,
 COREARRAY_DLL_EXPORT SEXP gdsCloseGDS(SEXP gdsfile)
 {
 	COREARRAY_TRY
-		GDS_File_Close(GDS_R_SEXP2File(gdsfile));
+		PdGDSFile file = GDS_R_SEXP2File(gdsfile);
+		// before closing, since the file is closed even if there is an error
 		SEXP gds_id  = GetListElement(gdsfile, "id");
 		INTEGER(gds_id)[0] = -1;
 		SEXP gds_ptr = GetListElement(gdsfile, "ptr");
 		R_SetExternalPtrAddr(gds_ptr, NULL);
+		GDS_File_Close(file);
 	COREARRAY_CATCH
 }
 
@@ -2019,9 +2021,12 @@ COREARRAY_DLL_EXPORT SEXP gdsGetFile(SEXP Node, SEXP OutFileName)
 			throw ErrGDSFmt("It is not a stream container!");
 
 		CdGDSStreamContainer *_Obj = static_cast<CdGDSStreamContainer*>(Obj);
-		TdAutoRef<CdBufStream> file(new CdBufStream(
-			new CdFileStream(fn, CdFileStream::fmCreate)));
+		CdFileStream *fs = new CdFileStream(fn, CdFileStream::fmCreate);
+		TdAutoRef<CdBufStream> file(new CdBufStream(fs));
 		_Obj->CopyTo(*file.get());
+		// the destructors give no error
+		file.get()->FlushWrite();
+		fs->Close();
 
 	COREARRAY_CATCH
 }

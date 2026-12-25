@@ -111,6 +111,11 @@ namespace CoreArray
 		CdFileStream(const char *const AFileName, TdOpenMode mode);
 		virtual ~CdFileStream();
 
+		/// close the file, and throw an exception if it fails
+		/** The destructor also closes the file, but gives no error. The stream
+		 *  should not be used any more. **/
+		void Close();
+
 		COREARRAY_INLINE const string& FileName() const { return fFileName; }
 		COREARRAY_INLINE TdOpenMode Model() const { return fMode; }
 

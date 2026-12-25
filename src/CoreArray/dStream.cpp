@@ -93,9 +93,17 @@ CdFileStream::CdFileStream(const char *const AFileName, TdOpenMode Mode):
 
 CdFileStream::~CdFileStream()
 {
+	// call Close() before to get the error
+	try { Close(); } catch (...) { }
+}
+
+void CdFileStream::Close()
+{
 	if (fHandle != NullSysHandle)
 	{
-		if (!SysCloseHandle(fHandle))
+		TSysHandle h = fHandle;
+		fHandle = NullSysHandle;
+		if (!SysCloseHandle(h))
 			RaiseLastOSError<ErrOSError>();
 	}
 }
@@ -201,12 +209,7 @@ CdTempStream::~CdTempStream()
 {
 	if (fHandle != NullSysHandle)
 	{
-		if (!SysCloseHandle(fHandle))
-		{
-			fHandle = NullSysHandle;
-			RaiseLastOSError<ErrOSError>();
-        }
-		fHandle = NullSysHandle;
+		try { Close(); } catch (...) { }
 		remove(fFileName.c_str());
 	}
 }
@@ -953,7 +956,8 @@ CdZEncoder::CdZEncoder(CdStream &Dest, TLevel Level, int windowBits,
 
 CdZEncoder::~CdZEncoder()
 {
-	Close();
+	// call Close() before to get the error
+	try { Close(); } catch (...) { }
 	deflateEnd(&fZStream);
 }
 
@@ -1572,7 +1576,8 @@ CdLZ4Encoder::CdLZ4Encoder(CdStream &Dest, CdRecodeStream::TLevel level,
 
 CdLZ4Encoder::~CdLZ4Encoder()
 {
-	Close();
+	// call Close() before to get the error
+	try { Close(); } catch (...) { }
 	if (fCompress)
 	{
 		delete[] fCompress;
@@ -2323,7 +2328,8 @@ CdXZEncoder::CdXZEncoder(CdStream &Dest, int DictKB):
 
 CdXZEncoder::~CdXZEncoder()
 {
-	Close();
+	// call Close() before to get the error
+	try { Close(); } catch (...) { }
 	lzma_end(&fXZStream);
 }
 
@@ -2953,7 +2959,7 @@ CdBlockStream::CdBlockStream(CdBlockCollection &vCollection):
 
 CdBlockStream::~CdBlockStream()
 {
-	SyncSizeInfo();
+	try { SyncSizeInfo(); } catch (...) { }
 	xClearList(fList);
 	if (fCollection.fStream)
 		fCollection.fStream->Release();
@@ -3202,7 +3208,7 @@ CdBlockCollection::CdBlockCollection(const SIZE64 vCodeStart)
 
 CdBlockCollection::~CdBlockCollection()
 {
-	Clear();
+	try { Clear(); } catch (...) { }
 }
 
 void CdBlockCollection::_IncStreamSize(CdBlockStream &Block,
@@ -3579,6 +3585,9 @@ void CdBlockCollection::Clear()
 	static const char *ERR_INTERNAL =
 		"CdBlockStream::Release() should return 0 in CdBlockCollection::Clear().";
 #endif
+	// the first error, given after everything is released
+	string err_msg;
+
 	vector<CdBlockStream*>::iterator it;
 	for (it=fBlockList.begin(); it != fBlockList.end(); it++)
 	{
@@ -3587,7 +3596,7 @@ void CdBlockCollection::Clear()
 		{
 		#ifdef COREARRAY_CODE_DEBUG
 			if (p->Release() <= 0) continue;
-			if (p->Release() != 0) throw ErrStream(ERR_INTERNAL);
+			if ((p->Release() != 0) && err_msg.empty()) err_msg = ERR_INTERNAL;
 		#else
 			p->Release();
 		#endif
@@ -3597,8 +3606,16 @@ void CdBlockCollection::Clear()
 
 	if (fStream)
 	{
+		// the destructor of the file stream gives no error
+		try {
+			CdFileStream *f = dynamic_cast<CdFileStream*>(fStream);
+			if (f) f->Close();
+		} catch (exception &E) {
+			if (err_msg.empty()) err_msg = E.what();
+		}
 	#ifdef COREARRAY_CODE_DEBUG
-		if (fStream->Release() != 0) throw ErrStream(ERR_INTERNAL);
+		if ((fStream->Release() != 0) && err_msg.empty())
+			err_msg = ERR_INTERNAL;
 	#else
 		fStream->Release();
 	#endif
@@ -3606,6 +3623,8 @@ void CdBlockCollection::Clear()
 	}
 	xClearList(fUnuse);
 	fUnuse = NULL;
+
+	if (!err_msg.empty()) throw ErrStream(err_msg);
 }
 
 void CdBlockCollection::DeleteBlockStream(TdGDSBlockID id)

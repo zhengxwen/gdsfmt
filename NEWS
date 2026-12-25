@@ -130,6 +130,12 @@ BUG FIXES
 
     o R could crash when the attributes of a node were damaged
 
+    o R was terminated if an error occurred when a GDS file was closed: e.g.,
+      no space left on the disk for the remaining compressed data, or a node
+      of a damaged file was copied, or changed by `put.attr.gdsn()`; now
+      `closefn.gds()` gives the error after closing the file, and the other
+      nodes are saved.  The same for `unload.gdsn()` and `getfile.gdsn()`
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

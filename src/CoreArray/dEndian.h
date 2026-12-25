@@ -39,6 +39,7 @@
 
 #include "dPlatform.h"
 #include "dTrait.h"
+#include <exception>
 
 
 namespace CoreArray
@@ -98,18 +99,21 @@ namespace CoreArray
 		TYPE *Stream;
 		C_UInt8 Reminder, Offset;
 
-		BIT_LE_W() { Stream = NULL; }
-		BIT_LE_W(TYPE *s) { Stream = s; Reminder = Offset = 0; }
-		BIT_LE_W(TYPE &s) { Stream = &s; Reminder = Offset = 0; }
+		BIT_LE_W()
+			{ Stream = NULL; Reminder = Offset = 0; fNumExcept = _NumExcept(); }
+		BIT_LE_W(TYPE *s)
+			{ Stream = s; Reminder = Offset = 0; fNumExcept = _NumExcept(); }
+		BIT_LE_W(TYPE &s)
+			{ Stream = &s; Reminder = Offset = 0; fNumExcept = _NumExcept(); }
 
 		/// finalize writing
-		~BIT_LE_W()
+		/** The remaining bits are not written if an exception is the reason why
+		 *  the object is destroyed, since another exception thrown here would
+		 *  terminate the program. **/
+		~BIT_LE_W() COREARRAY_NOEXCEPT_FALSE
 		{
-			if (Offset > 0)
-			{
+			if ((Offset > 0) && (_NumExcept() <= fNumExcept))
 				Stream->W8b(Reminder);
-				Reminder = Offset = 0;
-			}
 		}
 
 		/// write an integer with 'nbits' bits to a stream
@@ -130,6 +134,19 @@ namespace CoreArray
 				}
 				nbit -= I;
 			}
+		}
+
+	private:
+		/// the number of exceptions being handled when the object is created
+		int fNumExcept;
+
+		static int _NumExcept()
+		{
+		#if defined(__cpp_lib_uncaught_exceptions)
+			return std::uncaught_exceptions();
+		#else
+			return std::uncaught_exception() ? 1 : 0;
+		#endif
 		}
 	};
 
