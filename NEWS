@@ -8,6 +8,10 @@ UTILITIES
       target use the same random-access compression method and block size,
       instead of decompressing and compressing them again
 
+    o faster reading of a variable-length string node at many positions that
+      are close but not adjacent: the offset index in the GDS file is read
+      only when it can move the position forward, instead of at each read
+
 BUG FIXES
 
     o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly

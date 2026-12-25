@@ -717,9 +717,12 @@ namespace CoreArray
 				fIndexing.Set(Index, this->_CurrentIndex, this->_ActualPosition);
 				// the on-disk table can start closer than either the cursor or
 				// the in-memory index -- notably just after the file is opened,
-				// when the latter holds nothing but element zero
+				// when the latter holds nothing but element zero; it is read only
+				// if a checkpoint lies between the cursor and Index (STRIDE is a
+				// power of 2, so the divisions are compiled to bit shifts)
 				C_Int64 pi; SIZE64 pp;
-				if (fPersistIndex.Lookup(Index, pi, pp))
+				if ((Index / CdVarLenIndex::STRIDE > this->_CurrentIndex / CdVarLenIndex::STRIDE) &&
+					fPersistIndex.Lookup(Index, pi, pp))
 				{
 					if (pi > this->_CurrentIndex)
 					{
@@ -1298,9 +1301,12 @@ namespace CoreArray
 				fIndexing.Set(Index, this->_CurrentIndex, this->_ActualPosition);
 				// the on-disk table can start closer than either the cursor or
 				// the in-memory index -- notably just after the file is opened,
-				// when the latter holds nothing but element zero
+				// when the latter holds nothing but element zero; it is read only
+				// if a checkpoint lies between the cursor and Index (STRIDE is a
+				// power of 2, so the divisions are compiled to bit shifts)
 				C_Int64 pi; SIZE64 pp;
-				if (fPersistIndex.Lookup(Index, pi, pp))
+				if ((Index / CdVarLenIndex::STRIDE > this->_CurrentIndex / CdVarLenIndex::STRIDE) &&
+					fPersistIndex.Lookup(Index, pi, pp))
 				{
 					if (pi > this->_CurrentIndex)
 					{
