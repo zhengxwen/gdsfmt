@@ -102,6 +102,14 @@ BUG FIXES
       `setdim.gdsn()` or `write.gdsn()`) could damage its data; as above,
       `setdim.gdsn(, permute=TRUE)` can only change the last dimension
 
+    o the C function `GDS_Parallel_RunThreads()` ignored the errors in the
+      threads it created, and returned without waiting for them if the calling
+      thread had an error or a thread could not be created, although they were
+      still running; now it always waits for all threads and then gives the
+      first error
+
+    o a thread was detached after being joined, which is undefined behavior
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

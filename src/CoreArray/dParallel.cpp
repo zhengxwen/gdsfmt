@@ -214,43 +214,60 @@ void CParallelBase::RunThreads(CParallelBase::TProc Proc, void *param)
 	if (!Proc) return;
 	CloseThreads();
 
-	if (fnThread > 1)
-	{
-		fThreads.resize(fnThread-1);
-		for (int i=0; i < fnThread-1; i++)
+	try {
+		if (fnThread > 1)
 		{
-			_INTERNAL::_pThreadStruct pd;
-			pd.proc = Proc;
-			pd.ThreadIndex = i+1;
-			pd.cpBase = this;
-			pd.Param = param;
-			fThreads[i] = new CdThread;
-			fThreads[i]->BeginThread(_INTERNAL::_pDoThread, pd);
+			fThreads.resize(fnThread-1);
+			for (int i=0; i < fnThread-1; i++)
+			{
+				_INTERNAL::_pThreadStruct pd;
+				pd.proc = Proc;
+				pd.ThreadIndex = i+1;
+				pd.cpBase = this;
+				pd.Param = param;
+				fThreads[i] = new CdThread;
+				fThreads[i]->BeginThread(_INTERNAL::_pDoThread, pd);
+			}
 		}
+
+		InitThread();
+
+		COREARRAY_PARALLEL_TRY
+			// direct call avoids UB function-pointer cast
+			(*Proc)(NULL, 0, param);
+		COREARRAY_PARALLEL_CATCH
+
+		DoneThread();
+	} catch (...) {
+		// wait for the worker threads, since they are still using 'param'
+		CloseThreads();
+		throw;
 	}
 
-	InitThread();
+	JoinThreads();
+}
 
-	COREARRAY_PARALLEL_TRY
-		// direct call avoids UB function-pointer cast
-		(*Proc)(NULL, 0, param);
-	COREARRAY_PARALLEL_CATCH
-
-	DoneThread();
-
-	// join all worker threads even if EndThread throws
-	for (int i=0; i < fnThread-1; i++)
+void CParallelBase::JoinThreads()
+{
+	// join all worker threads, and keep the first error
+	bool has_error = false;
+	string msg;
+	for (size_t i=0; i < fThreads.size(); i++)
 	{
+		string s;
+		bool err = false;
 		try {
-			fThreads[i]->EndThread();
-		} catch (...) {
-			// continue joining the remaining threads;
-			// the first exception will be re-thrown after cleanup
-			if (i == fnThread-2) { CloseThreads(); throw; }
+			// the exit code is not 0 only if there is an exception
+			err = (fThreads[i]->EndThread() != 0);
+			if (err) s = fThreads[i]->ErrorInfo();
+		} catch (std::exception &E) {
+			err = true; s = E.what();
 		}
+		if (err && !has_error) { has_error = true; msg = s; }
 	}
-
 	CloseThreads();
+	if (has_error)
+		throw ErrParallel(msg.empty() ? string("Unknown error in a thread.") : msg);
 }
 
 void CParallelBase::SetProgress(CdBaseProgression *Val)

@@ -2367,7 +2367,8 @@ int CdThread::EndThread()
 		int v = pthread_join(thread, NULL);
 		if (v != 0)
 			throw ErrThread(ERR_PTHREAD, "pthread_join", v);
-		Done();
+		// the thread ID is not valid any more, it should not be detached
+		thread = 0;
 	}
 
 #elif defined(COREARRAY_PLATFORM_WINDOWS)

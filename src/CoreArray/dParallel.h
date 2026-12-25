@@ -199,38 +199,34 @@ namespace CoreArray
 				if (!Proc || !obj) return;
 				CloseThreads();
 
-				if (fnThread > 1)
-				{
-					fThreads.resize(fnThread-1);
-					for (int i=0; i < fnThread-1; i++)
+				try {
+					if (fnThread > 1)
 					{
-						_INTERNAL::_pThreadStructEx<TCLASS> pd;
-						pd.obj = obj; pd.proc = Proc;
-						pd.ThreadIndex = i+1; pd.cpBase = this;
-						fThreads[i] = new CdThread;
-						fThreads[i]->BeginThread(_INTERNAL::_pDoThreadEx<TCLASS>, pd);
+						fThreads.resize(fnThread-1);
+						for (int i=0; i < fnThread-1; i++)
+						{
+							_INTERNAL::_pThreadStructEx<TCLASS> pd;
+							pd.obj = obj; pd.proc = Proc;
+							pd.ThreadIndex = i+1; pd.cpBase = this;
+							fThreads[i] = new CdThread;
+							fThreads[i]->BeginThread(_INTERNAL::_pDoThreadEx<TCLASS>, pd);
+						}
 					}
+
+					InitThread();
+
+					COREARRAY_PARALLEL_TRY
+						(obj->*Proc)(NULL, 0);
+					COREARRAY_PARALLEL_CATCH
+
+					DoneThread();
+				} catch (...) {
+					// wait for the worker threads, still using 'obj'
+					CloseThreads();
+					throw;
 				}
 
-				InitThread();
-
-				COREARRAY_PARALLEL_TRY
-					(obj->*Proc)(NULL, 0);
-				COREARRAY_PARALLEL_CATCH
-
-				DoneThread();
-
-				// join all worker threads even if EndThread throws
-				for (int i=0; i < fnThread-1; i++)
-				{
-					try {
-						fThreads[i]->EndThread();
-					} catch (...) {
-						if (i == fnThread-2) { CloseThreads(); throw; }
-					}
-				}
-
-				CloseThreads();
+				JoinThreads();
 			}
 
 			COREARRAY_INLINE CdBaseProgression *Progress() const { return fProgress; }
@@ -242,6 +238,9 @@ namespace CoreArray
 			std::vector<CdThread*> fThreads;
 			CdThreadMutex fMutex;
 			CdBaseProgression *fProgress;
+
+			/// Wait for all worker threads and close them, throw the first error
+			void JoinThreads();
 
 			COREARRAY_INLINE void ForwardProgress()
 			{

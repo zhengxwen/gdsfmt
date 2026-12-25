@@ -1943,15 +1943,12 @@ COREARRAY_DLL_EXPORT void GDS_Parallel_WakeUp(PdThreadsSuspending Obj)
 }
 
 
-/// the object with multiple threads for parallel computing
-static CParallelBase R_CoreArray_ParallelBase;
-
-/// parallel computing
+/// parallel computing, throw the first error after all threads finish
 COREARRAY_DLL_EXPORT void GDS_Parallel_RunThreads(
 	void (*Proc)(PdThread, int, void*), void *Param, int nThread)
 {
-	R_CoreArray_ParallelBase.SetNumThread(nThread);
-	R_CoreArray_ParallelBase.RunThreads((CParallelBase::TProc)Proc, Param);
+	CParallelBase threads(nThread);
+	threads.RunThreads((CParallelBase::TProc)Proc, Param);
 }
 
 
