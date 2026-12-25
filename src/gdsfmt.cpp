@@ -244,6 +244,8 @@ static const char *ERR_READ_ONLY =
 	"Read-only and please call 'compression.gdsn(node, \"\")' before writing.";
 static const char *ERR_NO_DATA =
 	"There is no data field.";
+static const char *ERR_UNKNOWN_NODE =
+	"The GDS node could not be loaded from the file.";
 
 // predefined string
 static const UTF8String STR_INVISIBLE = "R.invisible";
@@ -601,7 +603,9 @@ static void diag_EnumObject(CdGDSObj &Obj)
 	string name = Obj.FullName();
 	if (dynamic_cast<CdGDSFolder*>(&Obj)) name += "/";
 
-	diag_MapID[Obj.GDSStream()->ID()] = name + " $head$";
+	// a node which could not be loaded has no stream
+	if (Obj.GDSStream())
+		diag_MapID[Obj.GDSStream()->ID()] = name + " $head$";
 	Obj.GetOwnBlockStream(LIST);
 	vector<const CdBlockStream*> IDX;
 	Obj.GetIndexStream(IDX);
@@ -718,6 +722,7 @@ COREARRAY_DLL_EXPORT SEXP gdsDiagInfo(SEXP gdsfile, SEXP log_only)
 /// Diagnose a GDS node: a sub routine
 static SEXP _SEXP_Block(const CdBlockStream *Stream, int &nProtected)
 {
+	if (!Stream) throw ErrGDSFmt(ERR_UNKNOWN_NODE);
 	SEXP ans = PROTECT(NEW_LIST(3));
 
 	SET_ELEMENT(ans, 0, Rf_ScalarReal(Stream->GetSize()));

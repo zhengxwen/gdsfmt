@@ -125,6 +125,9 @@ BUG FIXES
 
     o a thread was detached after being joined, which is undefined behavior
 
+    o `diagnosis.gds()` crashed R if a node could not be loaded from a damaged
+      GDS file
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------
