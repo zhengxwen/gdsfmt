@@ -136,6 +136,8 @@ BUG FIXES
       `closefn.gds()` gives the error after closing the file, and the other
       nodes are saved.  The same for `unload.gdsn()` and `getfile.gdsn()`
 
+    o `put.attr.gdsn()` gives an error if the node could not be loaded
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

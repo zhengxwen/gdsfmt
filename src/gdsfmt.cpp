@@ -2175,6 +2175,7 @@ COREARRAY_DLL_EXPORT SEXP gdsPutAttr(SEXP Node, SEXP Name, SEXP Val)
 	COREARRAY_TRY
 
 		PdGDSObj Obj = GDS_R_SEXP2Obj(Node, FALSE);
+		if (dynamic_cast<CdGDSUnknown*>(Obj)) throw ErrGDSFmt(ERR_UNKNOWN_NODE);
 
 		CdAny *p;
 		if (Obj->Attribute().HasName(nm))
@@ -2243,6 +2244,7 @@ COREARRAY_DLL_EXPORT SEXP gdsPutAttr2(SEXP Node, SEXP Source)
 	COREARRAY_TRY
 		PdGDSObj Obj = GDS_R_SEXP2Obj(Node, FALSE);
 		PdGDSObj Src = GDS_R_SEXP2Obj(Source, TRUE);
+		if (dynamic_cast<CdGDSUnknown*>(Obj)) throw ErrGDSFmt(ERR_UNKNOWN_NODE);
 		Obj->Attribute().Assign(Src->Attribute());
 	COREARRAY_CATCH
 }
