@@ -48,6 +48,7 @@ Err_dsAny::Err_dsAny(CdAny::TDataType fromType, CdAny::TDataType toType):
 CdAny::CdAny()
 {
 	dsType = dvtNULL;
+	memset(&mix, 0, sizeof(mix));
 }
 
 CdAny::CdAny(const CdAny &_Right)
@@ -859,6 +860,9 @@ CdAny & CdAny::operator= (const CdAny &_Right)
 CdReader& CoreArray::operator>> (CdReader &s, CdAny& out)
 {
 	out._Done();
+	// 'dsType' is set before the value is loaded: if loading fails, the
+	// destructor should find NULL instead of an invalid pointer
+	memset(&out.mix, 0, sizeof(out.mix));
 	out.dsType = s.Storage().R8b();
 
 	switch (out.dsType)

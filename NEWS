@@ -128,6 +128,8 @@ BUG FIXES
     o `diagnosis.gds()` crashed R if a node could not be loaded from a damaged
       GDS file
 
+    o R could crash when the attributes of a node were damaged
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------
