@@ -1913,11 +1913,27 @@ void CdGDSFolder::_LoadItem(TNode &I)
 {
 	static const char *ERR_INVALID_GDS_OBJ =
 		"Invalid GDS object (it should be inherited from CdGDSObj).";
+	static const char *ERR_FOLDER_LOOP =
+		"Invalid GDS node '%s', it is a folder containing itself.";
 
 	if (I.Obj == NULL)
 	{
 		_CheckGDSStream();
 		CdBlockStream *IStream = fGDSStream->Collection()[I.StreamID];
+
+		// a node of a damaged file may be a folder that contains it, and then
+		// the folders have no end
+		for (CdGDSFolder *p = this; p; p = p->fFolder)
+		{
+			if (p->fGDSStream == IStream)
+			{
+				I.Obj = new CdGDSUnknown;
+				I.Obj->fFolder = this;
+				I.Obj->AddRef();
+				throw ErrGDSObj(ERR_FOLDER_LOOP, RawText(I.Name).c_str());
+			}
+		}
+
 		CdReader Reader(IStream, &GDSFile()->Log());
 
 		// a label, a folder, a virtual folder linking to another GDS file, or a

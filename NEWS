@@ -122,6 +122,9 @@ BUG FIXES
     o reading a node with damaged compressed data might never return, or use a
       huge amount of memory
 
+    o `ls.gdsn(, recursive=TRUE)` never returned if a folder contained itself in
+      a damaged GDS file
+
     o after a failed reading of a damaged node, its undamaged elements could be
       read incorrectly without an error
 
