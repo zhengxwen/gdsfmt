@@ -91,7 +91,7 @@ BUG FIXES
 
     o a thread was detached after being joined, which is undefined behavior
 
-    o R might crash if a thread could not be created
+    o R might crash or never return if a thread could not be created
 
     o `diagnosis.gds()` crashed R on a node that could not be loaded
 

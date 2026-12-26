@@ -28,6 +28,10 @@
 
 #include "dParallel.h"
 
+#if defined(COREARRAY_POSIX_THREAD)
+#   include <sched.h>   // sched_yield
+#endif
+
 
 namespace CoreArray
 {
@@ -35,16 +39,72 @@ namespace CoreArray
 	{
 		namespace _INTERNAL
 		{
+			/// Let another thread use the current core
+			static void _pYieldThread()
+			{
+			#if defined(COREARRAY_POSIX_THREAD)
+				sched_yield();
+			#elif defined(COREARRAY_PLATFORM_WINDOWS)
+				SwitchToThread();
+			#endif
+			}
+
+			/// Hold the worker threads until the main thread has created all of them
+			/** A thread starts running as soon as it is created, while the main thread
+			 *  is still creating the next ones. If one can not be created, the threads
+			 *  already running leave without calling the user-defined function, where
+			 *  they may wait for the main thread or for each other forever. **/
+			class COREARRAY_DLL_LOCAL _pStartGate
+			{
+			public:
+				_pStartGate(): fState(gsWait) { }
+				/// called by a worker thread, return false if it should leave
+				bool Wait()
+				{
+					// it is a short wait, so check repeatedly before sleeping, since
+					// the system may wake up a sleeping thread on a slower core
+					for (int i=0; i < NUM_CHECK; i++)
+					{
+						{
+							TdAutoMutex Lock(&fMutex);
+							if (fState != gsWait) return (fState == gsStart);
+						}
+						_pYieldThread();
+					}
+					TdAutoMutex Lock(&fMutex);
+					while (fState == gsWait) fCond.Wait(fMutex);
+					return (fState == gsStart);
+				}
+				/// called by the main thread, only the first call has an effect
+				void Open(bool Start)
+				{
+					TdAutoMutex Lock(&fMutex);
+					if (fState == gsWait)
+					{
+						fState = Start ? gsStart : gsLeave;
+						fCond.Broadcast();
+					}
+				}
+			private:
+				/// the number of checks before sleeping, it takes 1 millisecond or more
+				static const int NUM_CHECK = 5000;
+				enum { gsWait, gsStart, gsLeave } fState;
+				CdThreadMutex fMutex;
+				CdThreadCondition fCond;
+			};
+
 			struct COREARRAY_DLL_DEFAULT _pThreadStruct
 			{
 				void (*proc)(CoreArray::CdThread *, int, void*);
 				int ThreadIndex;
 				void *Param;
 				CoreArray::Parallel::CParallelBase *cpBase;
+				_pStartGate *Gate;
 			};
 
 			int _pDoThread(CoreArray::CdThread *Thread, _pThreadStruct Data)
 			{
+				if (!Data.Gate->Wait()) return 0;
 				Data.cpBase->InitThread();
 
 				COREARRAY_PARALLEL_TRY
@@ -216,6 +276,7 @@ void CParallelBase::RunThreads(CParallelBase::TProc Proc, void *param)
 	if (!Proc) return;
 	CloseThreads();
 
+	_INTERNAL::_pStartGate Gate;
 	try {
 		if (fnThread > 1)
 		{
@@ -227,9 +288,11 @@ void CParallelBase::RunThreads(CParallelBase::TProc Proc, void *param)
 				pd.ThreadIndex = i+1;
 				pd.cpBase = this;
 				pd.Param = param;
+				pd.Gate = &Gate;
 				fThreads[i] = new CdThread;
 				fThreads[i]->BeginThread(_INTERNAL::_pDoThread, pd);
 			}
+			Gate.Open(true);
 		}
 
 		InitThread();
@@ -241,6 +304,7 @@ void CParallelBase::RunThreads(CParallelBase::TProc Proc, void *param)
 
 		DoneThread();
 	} catch (...) {
+		Gate.Open(false);
 		// wait for the worker threads, since they are still using 'param'
 		CloseThreads();
 		throw;
