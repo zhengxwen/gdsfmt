@@ -584,7 +584,7 @@ namespace CoreArray
 		/// constructor
 		CdThread(TdThreadProc proc, void *Data);
 		/// destructor
-		virtual ~CdThread() COREARRAY_NOEXCEPT_FALSE;
+		virtual ~CdThread();
 
 		/// start the threads
 		void BeginThread();

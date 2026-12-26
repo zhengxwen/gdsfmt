@@ -188,8 +188,10 @@ void CParallelBase::CloseThreads()
 	vector<CdThread*>::iterator it;
 	for (it=fThreads.begin(); it!=fThreads.end(); it++)
 	{
-		delete *it;
+		// not in the list any more before it is deleted
+		CdThread *p = *it;
 		*it = NULL;
+		delete p;
 	}
 	fThreads.clear();
 }

@@ -2232,16 +2232,17 @@ CdThread::CdThread(TdThreadProc proc, void *Data)
 	_BeginThread();
 }
 
-CdThread::~CdThread() COREARRAY_NOEXCEPT_FALSE
+CdThread::~CdThread()
 {
+	// no exception from a destructor, which would terminate the program; call
+	// EndThread() before to get the error
 	try {
 		Terminate();
 		EndThread();
-	} catch (...) {
-		Done(); throw;
-	}
+		// not deleted if the thread could not be joined, it may still use it
+		if (vPrivate) delete vPrivate;
+	} catch (...) { }
 	Done();
-	if (vPrivate) delete vPrivate;
 }
 
 void CdThread::Done()
@@ -2273,7 +2274,11 @@ void CdThread::BeginThread()
 	{
 		int v = pthread_create(&thread, NULL, ThreadWrap1, (void*)this);
 		if (v != 0)
+		{
+			// the thread ID is undefined after a failure, it should not be joined
+			thread = 0;
 			throw ErrThread(ERR_PTHREAD, "pthread_create", v);
+		}
 	} else
     	throw ErrThread("BeginThread");
 
@@ -2305,7 +2310,11 @@ void CdThread::_BeginThread()
 	{
 		int v = pthread_create(&thread, NULL, ThreadWrap2, (void*)&vData);
 		if (v != 0)
+		{
+			// the thread ID is undefined after a failure, it should not be joined
+			thread = 0;
 			throw ErrThread(ERR_PTHREAD, "pthread_create", v);
+		}
 	} else
     	throw ErrThread("_BeginThread");
 
