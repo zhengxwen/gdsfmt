@@ -174,7 +174,8 @@ static SEXP ToHex(C_UInt8 Code[], size_t Len)
 				SIZE64 L = Size - p; \
 				if (L > (int)sizeof(Buffer)) L = sizeof(Buffer); \
 				p += L; \
-				stream->Read(Buffer, L); \
+				/* an error if the size is larger than the data */ \
+				stream->ReadData(Buffer, L); \
 				(*fun)(&ctx, Buffer, L); \
 			} \
 		} \
