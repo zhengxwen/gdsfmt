@@ -1526,7 +1526,7 @@ void CdZDecoder_RA::Reset()
 EZLibError::EZLibError(int Code): ErrRecodeStream()
 {
 	fErrCode = Code;
-	fMessage = zError(Code);
+	fMessage = string("ZIP: ") + zError(Code);
 }
 
 

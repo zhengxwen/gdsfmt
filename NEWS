@@ -142,6 +142,9 @@ BUG FIXES
     o reading a node compressed with a random-access method could return wrong
       values without an error, if a damaged block was longer than expected
 
+    o `read.gdsn()` asked to call `readmode.gdsn()` if the ZIP compressed data
+      were damaged
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------
