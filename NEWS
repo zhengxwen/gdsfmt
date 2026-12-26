@@ -136,8 +136,9 @@ BUG FIXES
     o `readex.gdsn()` with a selection may return wrong values or crashed R on
       "vl_int" and "vl_uint" nodes with 9-byte values (e.g., NA in "vl_uint")
 
-    o reading a variable-length string node with damaged strings could return
-      wrong strings for its undamaged part without an error
+    o reading a node of variable-length strings or integers ("vl_int" and
+      "vl_uint") with damaged data could return wrong values for its undamaged
+      part without an error
 
     o reading a node compressed with a random-access method could return wrong
       values without an error, if a damaged block was longer than expected

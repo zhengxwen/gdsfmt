@@ -143,6 +143,8 @@ namespace CoreArray
 		virtual void IterDone(CdIterator &I, SIZE64 n);
 		/// set stream position to the corresponding array index
 		void SetStreamPos(C_Int64 idx);
+		/// compare the stream position with the checkpoint at the array index
+		void CheckStreamPos(C_Int64 idx);
 	};
 
 
@@ -158,6 +160,7 @@ namespace CoreArray
 		static MEM_TYPE *Read(CdIterator &I, MEM_TYPE *p, ssize_t n)
 		{
 			if (n <= 0) return p;
+			const C_Int64 SD = CdVarLenIndex::STRIDE;
 			CdVL_Int *IT = static_cast<CdVL_Int*>(I.Handler);
 			IT->SetStreamPos(I.Ptr);
 			// the cursor goes back to the beginning if the reading below fails
@@ -167,6 +170,9 @@ namespace CoreArray
 			{
 				ssize_t N = Buf + sizeof(Buf) - pBuf;
 				ssize_t Cnt = (nn >= N) ? N : nn;
+				// stop at the next checkpoint
+				const ssize_t M = SD - (I.Ptr + n - nn) % SD;
+				if (Cnt > M) Cnt = M;
 				C_UInt8 *pEnd = pBuf + Cnt;
 				I.Allocator->ReadData(pBuf, Cnt);
 				C_UInt64 v = 0;
@@ -198,7 +204,8 @@ namespace CoreArray
 					shift /= 7;
 					for (C_UInt8 *s=pEnd-shift; shift > 0; shift--)
 						*pBuf++ = *s++;
-				}
+				} else
+					IT->CheckStreamPos(I.Ptr + n - nn);
 			}
 			I.Ptr += n;
 			IT->fCurIndex = I.Ptr;
@@ -212,6 +219,7 @@ namespace CoreArray
 		{
 			if (n <= 0) return p;
 			for (; n>0 && !*sel; n--, sel++) I.Ptr++;
+			const C_Int64 SD = CdVarLenIndex::STRIDE;
 			CdVL_Int *IT = static_cast<CdVL_Int*>(I.Handler);
 			IT->SetStreamPos(I.Ptr);
 			// the cursor goes back to the beginning if the reading below fails
@@ -221,6 +229,9 @@ namespace CoreArray
 			{
 				ssize_t N = Buf + sizeof(Buf) - pBuf;
 				ssize_t Cnt = (nn >= N) ? N : nn;
+				// stop at the next checkpoint
+				const ssize_t M = SD - (I.Ptr + n - nn) % SD;
+				if (Cnt > M) Cnt = M;
 				C_UInt8 *pEnd = pBuf + Cnt;
 				I.Allocator->ReadData(pBuf, Cnt);
 				C_UInt64 v = 0;
@@ -258,7 +269,8 @@ namespace CoreArray
 					shift /= 7;
 					for (C_UInt8 *s=pEnd-shift; shift > 0; shift--)
 						*pBuf++ = *s++;
-				}
+				} else
+					IT->CheckStreamPos(I.Ptr + n - nn);
 			}
 			I.Ptr += n;
 			IT->fCurIndex = I.Ptr;
@@ -404,6 +416,8 @@ namespace CoreArray
 		virtual void IterDone(CdIterator &I, SIZE64 n);
 		/// set stream position to the corresponding array index
 		void SetStreamPos(C_Int64 idx);
+		/// compare the stream position with the checkpoint at the array index
+		void CheckStreamPos(C_Int64 idx);
 	};
 
 
@@ -419,6 +433,7 @@ namespace CoreArray
 		static MEM_TYPE *Read(CdIterator &I, MEM_TYPE *p, ssize_t n)
 		{
 			if (n <= 0) return p;
+			const C_Int64 SD = CdVarLenIndex::STRIDE;
 			CdVL_UInt *IT = static_cast<CdVL_UInt*>(I.Handler);
 			IT->SetStreamPos(I.Ptr);
 			// the cursor goes back to the beginning if the reading below fails
@@ -428,6 +443,9 @@ namespace CoreArray
 			{
 				ssize_t N = Buf + sizeof(Buf) - pBuf;
 				ssize_t Cnt = (nn >= N) ? N : nn;
+				// stop at the next checkpoint
+				const ssize_t M = SD - (I.Ptr + n - nn) % SD;
+				if (Cnt > M) Cnt = M;
 				C_UInt8 *pEnd = pBuf + Cnt;
 				I.Allocator->ReadData(pBuf, Cnt);
 				C_UInt64 v = 0;
@@ -456,7 +474,8 @@ namespace CoreArray
 					shift /= 7;
 					for (C_UInt8 *s=pEnd-shift; shift > 0; shift--)
 						*pBuf++ = *s++;
-				}
+				} else
+					IT->CheckStreamPos(I.Ptr + n - nn);
 			}
 			I.Ptr += n;
 			IT->fCurIndex = I.Ptr;
@@ -470,6 +489,7 @@ namespace CoreArray
 		{
 			if (n <= 0) return p;
 			for (; n>0 && !*sel; n--, sel++) I.Ptr++;
+			const C_Int64 SD = CdVarLenIndex::STRIDE;
 			CdVL_UInt *IT = static_cast<CdVL_UInt*>(I.Handler);
 			IT->SetStreamPos(I.Ptr);
 			// the cursor goes back to the beginning if the reading below fails
@@ -479,6 +499,9 @@ namespace CoreArray
 			{
 				ssize_t N = Buf + sizeof(Buf) - pBuf;
 				ssize_t Cnt = (nn >= N) ? N : nn;
+				// stop at the next checkpoint
+				const ssize_t M = SD - (I.Ptr + n - nn) % SD;
+				if (Cnt > M) Cnt = M;
 				C_UInt8 *pEnd = pBuf + Cnt;
 				I.Allocator->ReadData(pBuf, Cnt);
 				C_UInt64 v = 0;
@@ -509,7 +532,8 @@ namespace CoreArray
 					shift /= 7;
 					for (C_UInt8 *s=pEnd-shift; shift > 0; shift--)
 						*pBuf++ = *s++;
-				}
+				} else
+					IT->CheckStreamPos(I.Ptr + n - nn);
 			}
 			I.Ptr += n;
 			IT->fCurIndex = I.Ptr;

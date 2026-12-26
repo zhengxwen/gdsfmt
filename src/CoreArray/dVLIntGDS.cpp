@@ -37,6 +37,59 @@ using namespace std;
 using namespace CoreArray;
 
 
+/// skip n variable-length integers
+static void SkipVLInt(CdAllocator &A, C_Int64 n)
+{
+	// Preserve in-progress VL decoder state (`shift`) across buffer refills.
+	// `m` is bounded by the *item* count remaining, so a single refill may
+	// contain only a fraction of a multi-byte integer; if we reset `shift`
+	// between refills we lose track of where the 9-byte cap applies and
+	// miscount integers whose 9th byte has its high bit set.
+	C_UInt8 Buf[COREARRAY_ALLOC_FUNC_BUFFER];
+	ssize_t shift = 0;
+	while (n > 0)
+	{
+		ssize_t m = (n <= (ssize_t)sizeof(Buf)) ? n : sizeof(Buf);
+		A.ReadData(Buf, m);
+		C_UInt8 *s = Buf;
+		for (; m > 0; m--)
+		{
+			if (!(*s++ & 0x80))
+			{
+				n --; shift = 0;
+			} else {
+				if ((++shift) == 9)
+				{
+					n --; shift = 0;
+				}
+			}
+		}
+	}
+}
+
+/// compare the current position with the checkpoint at element idx
+/** If they are different, either of them is wrong. The integers are fine if
+ *  the rest of them ends at the end of the data (Size), and then the
+ *  checkpoints are not used any more. **/
+static void CheckVLIntPos(CdAllocator &A, CdVarLenIndex &Index, C_Int64 idx,
+	C_Int64 Count, SIZE64 Size)
+{
+	const SIZE64 pos = A.Position();
+	if (Index.Match(idx, pos)) return;
+	bool ok;
+	try {
+		SkipVLInt(A, Count - idx);
+		ok = (A.Position() == Size);
+	} catch (...) { ok = false; }
+	if (!ok)
+	{
+		throw ErrArray("Damaged integers found before element %lld.",
+			(long long)idx + 1);
+	}
+	Index.SetUsable(false);
+	A.SetPosition(pos);
+}
+
 
 // =====================================================================
 
@@ -238,6 +291,12 @@ void CdVL_Int::IterDone(CdIterator &I, SIZE64 n)
 	}
 }
 
+void CdVL_Int::CheckStreamPos(C_Int64 idx)
+{
+	if (!(idx % CdVarLenIndex::STRIDE))
+		CheckVLIntPos(fAllocator, fPersistIndex, idx, fTotalCount, fTotalStreamSize);
+}
+
 void CdVL_Int::SetStreamPos(C_Int64 idx)
 {
 	if (fCurIndex == idx)
@@ -268,36 +327,11 @@ void CdVL_Int::SetStreamPos(C_Int64 idx)
 		}
 
 		fAllocator.SetPosition(fCurStreamPosition);
-		// Preserve in-progress VL decoder state (`shift`) across buffer refills.
-		// `m` is bounded by the *item* count remaining, so a single refill may
-		// contain only a fraction of a multi-byte integer; if we reset `shift`
-		// between refills we lose track of where the 9-byte cap applies and
-		// miscount integers whose 9th byte has its high bit set.
-		C_UInt8 Buf[COREARRAY_ALLOC_FUNC_BUFFER];
-		ssize_t shift = 0;
-		C_Int64 i = fCurIndex;
+		const C_Int64 n = idx - fCurIndex;
 		// the cursor goes back to the beginning if the reading below fails
 		fCurIndex = fCurStreamPosition = 0;
-		while (i < idx)
-		{
-			C_Int64 n = idx - i;
-			ssize_t m = (n <= (ssize_t)sizeof(Buf)) ? n : sizeof(Buf);
-			fAllocator.ReadData(Buf, m);
-			C_UInt8 *s = Buf;
-			for (; m > 0; m--)
-			{
-				if (!(*s++ & 0x80))
-				{
-					i ++; shift = 0;
-				} else {
-					if ((++shift) == 9)
-					{
-						i ++; shift = 0;
-					}
-				}
-			}
-		}
-		fCurIndex = i;
+		SkipVLInt(fAllocator, n);
+		fCurIndex = idx;
 		fCurStreamPosition = fAllocator.Position();
 	}
 }
@@ -504,6 +538,12 @@ void CdVL_UInt::IterDone(CdIterator &I, SIZE64 n)
 	}
 }
 
+void CdVL_UInt::CheckStreamPos(C_Int64 idx)
+{
+	if (!(idx % CdVarLenIndex::STRIDE))
+		CheckVLIntPos(fAllocator, fPersistIndex, idx, fTotalCount, fTotalStreamSize);
+}
+
 void CdVL_UInt::SetStreamPos(C_Int64 idx)
 {
 	if (fCurIndex == idx)
@@ -534,36 +574,11 @@ void CdVL_UInt::SetStreamPos(C_Int64 idx)
 		}
 
 		fAllocator.SetPosition(fCurStreamPosition);
-		// Preserve in-progress VL decoder state (`shift`) across buffer refills.
-		// `m` is bounded by the *item* count remaining, so a single refill may
-		// contain only a fraction of a multi-byte integer; if we reset `shift`
-		// between refills we lose track of where the 9-byte cap applies and
-		// miscount integers whose 9th byte has its high bit set.
-		C_UInt8 Buf[COREARRAY_ALLOC_FUNC_BUFFER];
-		ssize_t shift = 0;
-		C_Int64 i = fCurIndex;
+		const C_Int64 n = idx - fCurIndex;
 		// the cursor goes back to the beginning if the reading below fails
 		fCurIndex = fCurStreamPosition = 0;
-		while (i < idx)
-		{
-			C_Int64 n = idx - i;
-			ssize_t m = (n <= (ssize_t)sizeof(Buf)) ? n : sizeof(Buf);
-			fAllocator.ReadData(Buf, m);
-			C_UInt8 *s = Buf;
-			for (; m > 0; m--)
-			{
-				if (!(*s++ & 0x80))
-				{
-					i ++; shift = 0;
-				} else {
-					if ((++shift) == 9)
-					{
-						i ++; shift = 0;
-					}
-				}
-			}
-		}
-		fCurIndex = i;
+		SkipVLInt(fAllocator, n);
+		fCurIndex = idx;
 		fCurStreamPosition = fAllocator.Position();
 	}
 }
