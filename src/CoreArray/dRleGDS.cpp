@@ -357,11 +357,21 @@ void CdRLEBase::CkLoad()
 		vector<SIZE64> ps(fNumIndex);
 		BYTE_LE<CdStream> IS(fIndexingStream);
 		IS.SetPosition(0);
+		C_Int64 last_idx = 0;
+		SIZE64 last_pos = 0;
 		for (C_Int64 i=0; i < fNumIndex; i++)
 		{
 			TdGDSPos pos;
 			IS >> idx[i] >> pos;
 			ps[i] = pos;
+			// checkpoints are in increasing order; if not, the table is damaged
+			// from here on, and 'max' makes the remaining ones never be used
+			if ((idx[i] > last_idx) && (idx[i] <= fStreamCount) &&
+				(ps[i] > last_pos) && (ps[i] <= fTotalStreamSize))
+			{
+				last_idx = idx[i]; last_pos = ps[i];
+			} else
+				last_idx = idx[i] = numeric_limits<C_Int64>::max();
 		}
 		fArrayIndex.swap(idx);
 		fArrayPos.swap(ps);

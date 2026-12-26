@@ -292,10 +292,15 @@ void CdSpExStruct::LoadArrayIndex()
 		vector<C_Int64> idx(fNumIndex);
 		const int SIZE = sizeof(SIZE64) + GDS_POS_SIZE;
 		BYTE_LE<CdStream> IS(fIndexingStream);
+		C_Int64 last = 0;
 		for (C_Int64 i=0; i < fNumIndex; i++)
 		{
 			IS.SetPosition(i * SIZE);
 			IS >> idx[i];
+			// checkpoints are in increasing order; if not, the table is damaged
+			// from here on, and 'max' makes the remaining ones never be used
+			if (idx[i] <= last) idx[i] = numeric_limits<C_Int64>::max();
+			last = idx[i];
 		}
 		fArrayIndex.swap(idx);
 	}

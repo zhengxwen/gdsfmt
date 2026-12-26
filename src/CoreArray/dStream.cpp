@@ -3442,6 +3442,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 	static const char *ERR_SIZE_END = "Invalid block size (%lld) at position (%lld), unexpected end of file.";
 	static const char *ERR_NEXT = "Invalid position of next block (%lld), unexpected end of file.";
 	static const char *ERR_BLOCK = "Unexpected end of stream block (ID: %u) with the next position (%lld).";
+	static const char *WARN_STREAM_SIZE = "Invalid size of stream block (ID: %u, %lld), there are only %lld bytes.";
 	static const char *INFO_UNUSED = "# of unused blocks: %d.";
 
 	// initialize
@@ -3587,6 +3588,18 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 				else if (Log)
 					Log->Add(CdLogRecord::LOG_ERROR, ERR_BLOCK, id, p->StreamNext);
 				p->StreamNext = 0;
+			}
+			// a stream can not be larger than its blocks, and a damaged size
+			// should not be used to allocate memory
+			if (bs->fBlockSize > bs->fBlockCapacity)
+			{
+				if (Log)
+				{
+					Log->Add(CdLogRecord::LOG_WARN, WARN_STREAM_SIZE,
+						(unsigned int)bs->fID.Get(), (long long)bs->fBlockSize,
+						(long long)bs->fBlockCapacity);
+				}
+				bs->fBlockSize = bs->fBlockCapacity;
 			}
 		} else
         	break;

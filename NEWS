@@ -127,6 +127,9 @@ BUG FIXES
 
     o `digest.gdsn()` might never return on a node with a damaged size
 
+    o reading a run-length encoded or sparse node might never return if the
+      size of its index was damaged
+
     o after a failed reading of a damaged node, its undamaged elements could be
       read incorrectly without an error
 
