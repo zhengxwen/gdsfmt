@@ -1,4 +1,4 @@
-CHANGES IN VERSION 1.50.2
+CHANGES IN VERSION 1.50.3
 -------------------------
 
 UTILITIES
@@ -14,52 +14,18 @@ UTILITIES
 
 BUG FIXES
 
-    o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
-
     o `copyto.gdsn()` did not keep 'offset' and 'scale' of a packed real node
       (e.g., "packedreal16"): the new node had the default ones, so its values
       were rounded to a different precision, or NaN if out of range
 
-    o `append.gdsn()` on a compressed node in a file opened again for writing
-      seemed to succeed, but R was terminated when the file was closed; it
-      now gives the error "Read-only and please call 'compression.gdsn(node,
-      "")' before writing."
-
-    o `compression.gdsn()` on a node with no element did not save the new
-      compression method in the file: after the file was opened again, the
-      node still had the previous method, and a node changed from a
-      random-access method (e.g., "ZIP_RA") to another one could not be
-      read (#15)
-
-    o when a node could not be loaded from a GDS file (e.g., its compressed
-      data were damaged), the error was given as expected, but R was
-      terminated or crashed later when the file was closed; now the file can
-      be closed, and the other nodes are not affected
-
-    o the same for a folder, a label, a virtual folder or a file added by
-      `addfile.gdsn()` when its description in the GDS file was damaged: R was
-      terminated when the file was closed, and until then the node looked like
-      an empty one; now it is shown as an unknown node, as a damaged array is
+    o when the description of a folder, a label, a virtual folder or a file
+      added by `addfile.gdsn()` was damaged in the GDS file, R was terminated
+      when the file was closed, and until then the node looked like an empty
+      one; now it is shown as an unknown node, as a damaged array is
 
     o `delete.gdsn()` crashed R in a damaged GDS file, if the data of the node
       were also the data or the description of another node or the description
       of the node itself
-
-    o a node added by `addfile.gdsn()` did not work correctly once the GDS
-      file was opened again: `compression.gdsn()` on it did not change the
-      compression method in the file, and if the node was saved afterwards
-      (e.g., by `put.attr.gdsn()`), `getfile.gdsn()` wrote an empty file;
-      `delete.gdsn()` on it left its data in the GDS file, even after
-      `cleanup.gds()`
-
-    o a node whose compressed data could not be decoded (e.g., the header of
-      "ZIP_RA" data was damaged) could not be loaded: the first access gave
-      an error, a later one gave an object of no use except for deleting,
-      and deleting it left its data in the GDS file, even after
-      `cleanup.gds()`; for a node added by `addfile.gdsn()`, R was
-      terminated when the file was closed.  Now such a node is loaded as
-      usual, reading its data gives the error, and deleting it removes its
-      data
 
     o `append.gdsn(node, val)` with a numeric GDS node 'val' of at least
       65536 elements could corrupt 'node': the data were written at a wrong
@@ -150,6 +116,46 @@ BUG FIXES
 
     o a virtual folder could not be deleted, replaced or copied if its linked
       file did not exist
+
+
+CHANGES IN VERSION 1.50.2
+-------------------------
+
+BUG FIXES
+
+    o `copyto.gdsn()` did not copy "vl_int" and "vl_uint" nodes correctly
+
+    o `append.gdsn()` on a compressed node in a file opened again for writing
+      seemed to succeed, but R was terminated when the file was closed; it
+      now gives the error "Read-only and please call 'compression.gdsn(node,
+      "")' before writing."
+
+    o `compression.gdsn()` on a node with no element did not save the new
+      compression method in the file: after the file was opened again, the
+      node still had the previous method, and a node changed from a
+      random-access method (e.g., "ZIP_RA") to another one could not be
+      read (#15)
+
+    o when a node could not be loaded from a GDS file (e.g., its compressed
+      data were damaged), the error was given as expected, but R was
+      terminated or crashed later when the file was closed; now the file can
+      be closed, and the other nodes are not affected
+
+    o a node added by `addfile.gdsn()` did not work correctly once the GDS
+      file was opened again: `compression.gdsn()` on it did not change the
+      compression method in the file, and if the node was saved afterwards
+      (e.g., by `put.attr.gdsn()`), `getfile.gdsn()` wrote an empty file;
+      `delete.gdsn()` on it left its data in the GDS file, even after
+      `cleanup.gds()`
+
+    o a node whose compressed data could not be decoded (e.g., the header of
+      "ZIP_RA" data was damaged) could not be loaded: the first access gave
+      an error, a later one gave an object of no use except for deleting,
+      and deleting it left its data in the GDS file, even after
+      `cleanup.gds()`; for a node added by `addfile.gdsn()`, R was
+      terminated when the file was closed.  Now such a node is loaded as
+      usual, reading its data gives the error, and deleting it removes its
+      data
 
 
 CHANGES IN VERSION 1.50.1
