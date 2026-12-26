@@ -91,6 +91,10 @@ BUG FIXES
 
     o a thread was detached after being joined, which is undefined behavior
 
+    o if a thread could not be created (e.g., too many threads), the program
+      could still wait for it and delete it twice, which might crash R
+      depending on the platform; now only the error is given
+
     o `diagnosis.gds()` crashed R if a node could not be loaded from a damaged
       GDS file
 
