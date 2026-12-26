@@ -116,6 +116,9 @@ BUG FIXES
     o a virtual folder could not be deleted, replaced or copied if its linked
       file did not exist
 
+    o `openfn.gds(, allow.error=TRUE)` never returned on a file with zeros at
+      the end (e.g., after a system crash)
+
     o after a failed reading of a damaged node, its undamaged elements could be
       read incorrectly without an error
 

@@ -3423,6 +3423,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 	static const char *ERR_GDS_END = "Unexpected end of GDS file.";
 	static const char *ERR_SIZE1 = "Invalid block size (%lld < 12) at position (%lld).";
 	static const char *ERR_SIZE2 = "Invalid block size (%lld < 18) at position (%lld).";
+	static const char *ERR_READONLY = "The GDS file is damaged from position (%lld) on, please open it with 'readonly=TRUE'.";
 	static const char *ERR_SIZE_END = "Invalid block size (%lld) at position (%lld), unexpected end of file.";
 	static const char *ERR_NEXT = "Invalid position of next block (%lld), unexpected end of file.";
 	static const char *ERR_BLOCK = "Unexpected end of stream block (ID: %u) with the next position (%lld).";
@@ -3453,6 +3454,11 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 				throw ErrStream(ERR_SIZE1, sz, pos);
 			else if (Log)
 				Log->Add(CdLogRecord::LOG_ERROR, ERR_SIZE1, sz, pos);
+			// it is unknown where the next block starts, e.g., the rest of the
+			// file is filled with zeros after a crash; a new block after it
+			// could not be found when the file is opened again
+			if (!vReadOnly) throw ErrStream(ERR_READONLY, pos);
+			break;
 		}
 		// check position
 		pos = fStream->Position() + s;
