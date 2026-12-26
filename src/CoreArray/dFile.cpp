@@ -2876,9 +2876,19 @@ void CdGDSFile::DuplicateFile(const UTF8String &fn, bool deep, bool sort)
 		// that case.
 		if (!fReadOnly) SyncFile();
 
+		// remove the incomplete file if there is an error after creating it
+		struct _RemoveFile
+		{
+			const string fn;
+			bool on;
+			_RemoveFile(const string &s): fn(s), on(false) {}
+			~_RemoveFile() { if (on) FileRemove(fn); }
+		} Incomplete(RawText(fn));
+
 		// create a new file
 		TdAutoRef<CdFileStream> F(new CdFileStream(RawText(fn).c_str(),
 			CdFileStream::fmCreate));
+		Incomplete.on = true;
 
 		// Save Prefix
 		const size_t L = strlen(GDSFilePrefix());
@@ -2934,11 +2944,15 @@ void CdGDSFile::DuplicateFile(const UTF8String &fn, bool deep, bool sort)
 						info.isFolder = nd.IsFlagType(
 							CdGDSFolder::TNode::FLAG_TYPE_FOLDER);
 						hmap[nd.StreamID] = info;
-						CdGDSObj *obj = Folder.ObjItem(i);
+						// the blocks of a node that can not be loaded are not known
+						// here, but they are still copied, like the blocks no
+						// node claims
+						CdGDSObj *obj = NULL;
+						try { obj = Folder.ObjItem(i); } catch (exception &) { }
 						if (obj)
 						{
 							addOwned(*obj, info.order);
-							if (info.isFolder)
+							if (dynamic_cast<CdGDSFolder*>(obj))
 								enumFolder(*static_cast<CdGDSFolder*>(obj));
 						}
 					}
@@ -3039,6 +3053,7 @@ void CdGDSFile::DuplicateFile(const UTF8String &fn, bool deep, bool sort)
 		// the original file may be replaced by the new one, so there should be
 		// no error in closing it
 		F->Close();
+		Incomplete.on = false;
 	}
 }
 

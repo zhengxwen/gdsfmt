@@ -105,6 +105,10 @@ BUG FIXES
     o `cleanup.gds()` failed if no GDS file had been opened before in the R
       session
 
+    o `cleanup.gds(, sort=TRUE)` failed if a node could not be loaded (the
+      original file was kept, and its other nodes could still be read); now
+      such a node is copied as it is, and "*.tmp" is removed on any failure
+
     o a virtual folder linking to its own GDS file, directly or via other
       files, can not be opened any more: `ls.gdsn(, recursive=TRUE)` and
       `print(, all=TRUE)` opened the file again and again
