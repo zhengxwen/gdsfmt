@@ -530,6 +530,8 @@ void CdRA_Read::InitReadStream()
 		"Unsupported stream version v%d.%d, you might upgrade the GDS library.";
 	static const char ERR_BLOCK_NUM[] =
 		"The number of compression blocks should be defined.";
+	static const char ERR_BLOCK_NUM2[] =
+		"Invalid number of compression blocks (%d).";
 
 	// get the base position
 	fOwner.fStreamBase = fOwner.fStream->Position();
@@ -547,6 +549,14 @@ void CdRA_Read::InitReadStream()
 	// get the number of independent blocks
 	BYTE_LE<CdStream>(fOwner.fStream) >> fBlockNum;
 	fBlockListStart = fOwner.fStreamPos = fOwner.fStream->Position();
+	// each block takes some space, so a damaged number is not used to allocate
+	// a huge memory
+	const SIZE64 stream_size = fOwner.fStream->GetSize();
+	if ((stream_size > 0) && (fBlockNum >
+		(stream_size - fBlockListStart) / (SIZE64)SIZE_RA_BLOCK_HEADER))
+	{
+		throw ErrStream(ERR_BLOCK_NUM2, (int)fBlockNum);
+	}
 	// avoid integer overflow
 	if ((fBlockNum >= 0) && (fBlockNum < 0x7FFFFFFF))
 	{
@@ -915,7 +925,8 @@ static short ZLevels[4] =
 
 COREARRAY_INLINE static int ZCheck(int Code)
 {
-	if ((Code < 0) && (Code != Z_BUF_ERROR))
+	// no dictionary is used, so asking for it is an error of damaged data
+	if (((Code < 0) && (Code != Z_BUF_ERROR)) || (Code == Z_NEED_DICT))
 		throw EZLibError(Code);
 	return Code;
 }
@@ -1421,10 +1432,14 @@ ssize_t CdZDecoder_RA::Read(void *Buffer, ssize_t Count)
 				}
 			}
 
+			const bool no_input = (fZStream.avail_in <= 0);
 			fZStream.avail_out = Count;
 			ZResult = ZCheck(inflate(&fZStream, Z_NO_FLUSH));
 
 			ssize_t L = Count - fZStream.avail_out;
+			// the compressed data are used up before the end of a damaged block
+			if (no_input && (L <= 0) && (ZResult != Z_STREAM_END))
+				return OldCount - Count;
 			fCurPosition += L;
 			Count -= L;
 			pBuf += L;
