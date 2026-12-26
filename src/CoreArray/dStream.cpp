@@ -1394,6 +1394,9 @@ void CdZEncoder_RA::CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count)
 // Output stream for zlib with the support of random access
 // =====================================================================
 
+static const char *ERR_ZRA_BLOCK_LEN =
+	"Invalid ZIP block, inconsistent length.";
+
 CdZDecoder_RA::CdZDecoder_RA(CdStream &Source):
 	CdRA_Read(this), CdZDecoder(Source, ZRA_WINDOW_BITS)
 {
@@ -1443,12 +1446,15 @@ ssize_t CdZDecoder_RA::Read(void *Buffer, ssize_t Count)
 			fCurPosition += L;
 			Count -= L;
 			pBuf += L;
+			// not wait for the end of the block if it is too long
+			if ((fCurPosition-fCB_UZStart) > fCB_UZSize)
+				throw EZLibError(ERR_ZRA_BLOCK_LEN);
 		}
 
 		if (ZResult == Z_STREAM_END)
 		{
 			if ((fCurPosition-fCB_UZStart) != fCB_UZSize)
-				throw EZLibError("Invalid ZIP block, inconsistent length.");
+				throw EZLibError(ERR_ZRA_BLOCK_LEN);
 
 			// go to the next block
 			if (NextBlock())
@@ -2149,6 +2155,7 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 				// if it fails, stay at this chunk, so the next reading also fails
 	            if(decBytes <= 0)
     	        	break;
+				CheckChunk(sizeof(Len) + Len, decBytes);
 				fStreamPos += sizeof(Len) + Len;
 	            _IdxRaw = 1 - _IdxRaw;
 	            CntRaw = decBytes;
@@ -2156,6 +2163,7 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 	        } else {
 				if (Len > LZ4RA_RAW_BUFFER_SIZE)
 					throw ELZ4Error(ERR_LZ4_RA_BLOCK);
+				CheckChunk(sizeof(Len) + Len, Len);
 				fStream->ReadData(fRawBuffer[_IdxRaw], Len);
 				fStreamPos += sizeof(Len) + Len;
 	            CntRaw = Len;
@@ -2174,16 +2182,14 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 		if (iRaw >= CntRaw)
 		{
 			CntRaw = 0;
-			SIZE64 b = fCurPosition - fCB_UZStart;
-			if (b == fCB_UZSize)
+			if ((fCurPosition - fCB_UZStart) == fCB_UZSize)
 			{
 				// go to the next block
 				if (NextBlock())
 					memset(&lz4_body, 0, sizeof(lz4_body));
 				else
 					break;
-			} else if (b > fCB_UZSize)
-				throw ELZ4Error(ERR_LZ4_RA_BLOCK);
+			}
 		}
 	}
 
@@ -2192,6 +2198,18 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 	if (fCurPosition > fTotalOut) fTotalOut = fCurPosition;
 
 	return OldCount - Count;
+}
+
+void CdLZ4Decoder_RA::CheckChunk(ssize_t CmpSize, ssize_t RawSize)
+{
+	const SIZE64 end = fCB_UZStart + fCB_UZSize;
+	if ((fStreamPos + CmpSize > fCB_ZStart + fCB_ZSize) ||
+		(fCurPosition + RawSize > end))
+	{
+		// so that Seek() goes to the beginning of a block
+		fCurPosition = end;
+		throw ELZ4Error(ERR_LZ4_RA_BLOCK);
+	}
 }
 
 ssize_t CdLZ4Decoder_RA::Write(const void *Buffer, ssize_t Count)
@@ -2773,6 +2791,9 @@ void CdXZEncoder_RA::CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count)
 
 // =====================================================================
 
+static const char *ERR_XZ_RA_BLOCK_LEN =
+	"Invalid XZ block, inconsistent length.";
+
 CdXZDecoder_RA::CdXZDecoder_RA(CdStream &Source): CdRA_Read(this),
 	CdXZDecoder(Source)
 {
@@ -2816,12 +2837,15 @@ ssize_t CdXZDecoder_RA::Read(void *Buffer, ssize_t Count)
 			fCurPosition += n;
 			pBuffer += n;
 			Count -= n;
+			// not wait for the end of the block if it is too long
+			if ((fCurPosition-fCB_UZStart) > fCB_UZSize)
+				throw EXZError(ERR_XZ_RA_BLOCK_LEN);
 		}
 
 		if (ret == LZMA_STREAM_END)
 		{
 			if ((fCurPosition-fCB_UZStart) != fCB_UZSize)
-				throw EXZError("Invalid XZ block, inconsistent length.");
+				throw EXZError(ERR_XZ_RA_BLOCK_LEN);
 
 			// go to the next block
 			if (NextBlock())

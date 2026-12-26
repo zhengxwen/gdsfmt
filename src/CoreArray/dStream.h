@@ -840,6 +840,8 @@ namespace CoreArray
 		virtual bool ReadMagicNumber(CdStream &Stream);
 		/// reset the variables internally
 		void Reset();
+		/// give an error if the next chunk goes beyond the current block
+		void CheckChunk(ssize_t CmpSize, ssize_t RawSize);
 	};
 
 
