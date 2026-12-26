@@ -210,10 +210,11 @@ void CdSpExStruct::SpSetPos(C_Int64 idx, CdAllocator &Allocator,
 			if (CI > fCurIndex)
 			{
 				const int SIZE = sizeof(SIZE64) + GDS_POS_SIZE;
-				fCurIndex = CI;
 				fIndexingStream->SetPosition(CI_i * SIZE + sizeof(C_Int64));
 				TdGDSPos s;
 				BYTE_LE<CdStream>(fIndexingStream) >> s;
+				// both or none, since the reading may fail
+				fCurIndex = CI;
 				fCurStreamPosition = s;
 			}
 		}
@@ -287,13 +288,15 @@ void CdSpExStruct::LoadArrayIndex()
 {
 	if (fArrayIndex.empty())
 	{
-		fArrayIndex.resize(fNumIndex);
+		// not a part of the index if the reading fails
+		vector<C_Int64> idx(fNumIndex);
 		const int SIZE = sizeof(SIZE64) + GDS_POS_SIZE;
 		BYTE_LE<CdStream> IS(fIndexingStream);
 		for (C_Int64 i=0; i < fNumIndex; i++)
 		{
 			IS.SetPosition(i * SIZE);
-			IS >> fArrayIndex[i];
+			IS >> idx[i];
 		}
+		fArrayIndex.swap(idx);
 	}
 }

@@ -275,9 +275,12 @@ void CdVL_Int::SetStreamPos(C_Int64 idx)
 		// miscount integers whose 9th byte has its high bit set.
 		C_UInt8 Buf[COREARRAY_ALLOC_FUNC_BUFFER];
 		ssize_t shift = 0;
-		while (fCurIndex < idx)
+		C_Int64 i = fCurIndex;
+		// the cursor goes back to the beginning if the reading below fails
+		fCurIndex = fCurStreamPosition = 0;
+		while (i < idx)
 		{
-			C_Int64 n = idx - fCurIndex;
+			C_Int64 n = idx - i;
 			ssize_t m = (n <= (ssize_t)sizeof(Buf)) ? n : sizeof(Buf);
 			fAllocator.ReadData(Buf, m);
 			C_UInt8 *s = Buf;
@@ -285,15 +288,16 @@ void CdVL_Int::SetStreamPos(C_Int64 idx)
 			{
 				if (!(*s++ & 0x80))
 				{
-					fCurIndex ++; shift = 0;
+					i ++; shift = 0;
 				} else {
 					if ((++shift) == 9)
 					{
-						fCurIndex ++; shift = 0;
+						i ++; shift = 0;
 					}
 				}
 			}
 		}
+		fCurIndex = i;
 		fCurStreamPosition = fAllocator.Position();
 	}
 }
@@ -537,9 +541,12 @@ void CdVL_UInt::SetStreamPos(C_Int64 idx)
 		// miscount integers whose 9th byte has its high bit set.
 		C_UInt8 Buf[COREARRAY_ALLOC_FUNC_BUFFER];
 		ssize_t shift = 0;
-		while (fCurIndex < idx)
+		C_Int64 i = fCurIndex;
+		// the cursor goes back to the beginning if the reading below fails
+		fCurIndex = fCurStreamPosition = 0;
+		while (i < idx)
 		{
-			C_Int64 n = idx - fCurIndex;
+			C_Int64 n = idx - i;
 			ssize_t m = (n <= (ssize_t)sizeof(Buf)) ? n : sizeof(Buf);
 			fAllocator.ReadData(Buf, m);
 			C_UInt8 *s = Buf;
@@ -547,15 +554,16 @@ void CdVL_UInt::SetStreamPos(C_Int64 idx)
 			{
 				if (!(*s++ & 0x80))
 				{
-					fCurIndex ++; shift = 0;
+					i ++; shift = 0;
 				} else {
 					if ((++shift) == 9)
 					{
-						fCurIndex ++; shift = 0;
+						i ++; shift = 0;
 					}
 				}
 			}
 		}
+		fCurIndex = i;
 		fCurStreamPosition = fAllocator.Position();
 	}
 }

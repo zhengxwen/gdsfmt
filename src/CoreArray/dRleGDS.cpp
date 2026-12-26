@@ -352,16 +352,19 @@ void CdRLEBase::CkLoad()
 {
 	if ((C_Int64)fArrayIndex.size() != fNumIndex)
 	{
-		fArrayIndex.resize(fNumIndex);
-		fArrayPos.resize(fNumIndex);
+		// not a part of the table if the reading fails
+		vector<C_Int64> idx(fNumIndex);
+		vector<SIZE64> ps(fNumIndex);
 		BYTE_LE<CdStream> IS(fIndexingStream);
 		IS.SetPosition(0);
 		for (C_Int64 i=0; i < fNumIndex; i++)
 		{
 			TdGDSPos pos;
-			IS >> fArrayIndex[i] >> pos;
-			fArrayPos[i] = pos;
+			IS >> idx[i] >> pos;
+			ps[i] = pos;
 		}
+		fArrayIndex.swap(idx);
+		fArrayPos.swap(ps);
 	}
 }
 

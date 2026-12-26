@@ -627,6 +627,16 @@ namespace CoreArray
 		/// block ID of the on-disk checkpoint table
 		TdGDSBlockID fIndexingID;
 
+		/// go back to the first string after a failed reading
+		/** The strings read before the error may be damaged as well, so neither
+		 *  the cursor nor the positions kept in fIndexing can be trusted. **/
+		void _ResetCursor()
+		{
+			this->_ActualPosition = 0;
+			this->_CurrentIndex = 0;
+			fIndexing.Reset(this->fTotalCount);
+		}
+
 		COREARRAY_INLINE TType _ReadString()
 		{
 			TType s;
@@ -645,11 +655,14 @@ namespace CoreArray
 
 		COREARRAY_INLINE void _SkipString()
 		{
+			// the cursor does not move if the reading fails in the middle
+			SIZE64 pos = this->_ActualPosition;
 			TYPE ch;
 			do {
 				this->fAllocator.ReadVar(ch);
-				this->_ActualPosition += sizeof(ch);
+				pos += sizeof(ch);
 			} while (ch != 0);
+			this->_ActualPosition = pos;
 			this->_CurrentIndex ++;
 			fIndexing.Forward(this->_ActualPosition);
 		}
@@ -733,10 +746,16 @@ namespace CoreArray
 				}
 				BYTE_LE<CdAllocator> ss(this->fAllocator);
 				ss.SetPosition(this->_ActualPosition);
-				while (this->_CurrentIndex < Index) _SkipString();
+				try {
+					while (this->_CurrentIndex < Index) _SkipString();
+				} catch (...) {
+					_ResetCursor(); throw;
+				}
 			} else {
 				// fIndexing may have been reset since the cursor was set
 				fIndexing.Reposition(Index);
+				// the last reading may have failed in the middle of a string
+				this->fAllocator.SetPosition(this->_ActualPosition);
 			}
 		}
 	};
@@ -757,8 +776,12 @@ namespace CoreArray
 			CdCString<TYPE> *IT = static_cast< CdCString<TYPE>* >(I.Handler);
 			IT->_Find_Position(I.Ptr / sizeof(TYPE));
 			I.Ptr += n * sizeof(TYPE);
-			for (; n > 0; n--)
-				*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
+			try {
+				for (; n > 0; n--)
+					*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
+			} catch (...) {
+				IT->_ResetCursor(); throw;
+			}
 			return p;
 		}
 
@@ -771,12 +794,16 @@ namespace CoreArray
 			CdCString<TYPE> *IT = static_cast< CdCString<TYPE>* >(I.Handler);
 			IT->_Find_Position(I.Ptr / sizeof(TYPE));
 			I.Ptr += n * sizeof(TYPE);
-			for (; n > 0; n--)
-			{
-				if (*sel++)
-					*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
-				else
-					IT->_SkipString();
+			try {
+				for (; n > 0; n--)
+				{
+					if (*sel++)
+						*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
+					else
+						IT->_SkipString();
+				}
+			} catch (...) {
+				IT->_ResetCursor(); throw;
 			}
 			return p;
 		}
@@ -1160,6 +1187,16 @@ namespace CoreArray
 		/// block ID of the on-disk checkpoint table
 		TdGDSBlockID fIndexingID;
 
+		/// go back to the first string after a failed reading
+		/** The strings read before the error may be damaged as well, so neither
+		 *  the cursor nor the positions kept in fIndexing can be trusted. **/
+		void _ResetCursor()
+		{
+			this->_ActualPosition = 0;
+			this->_CurrentIndex = 0;
+			fIndexing.Reset(this->fTotalCount);
+		}
+
 		COREARRAY_INLINE TType _ReadString()
 		{
 			// get the length of string
@@ -1316,10 +1353,16 @@ namespace CoreArray
 					}
 				}
 				this->fAllocator.SetPosition(this->_ActualPosition);
-				while (this->_CurrentIndex < Index) _SkipString();
+				try {
+					while (this->_CurrentIndex < Index) _SkipString();
+				} catch (...) {
+					_ResetCursor(); throw;
+				}
 			} else {
 				// fIndexing may have been reset since the cursor was set
 				fIndexing.Reposition(Index);
+				// the last reading may have failed in the middle of a string
+				this->fAllocator.SetPosition(this->_ActualPosition);
 			}
 		}
 	};
@@ -1340,8 +1383,12 @@ namespace CoreArray
 			CdString<TYPE> *IT = static_cast< CdString<TYPE>* >(I.Handler);
 			IT->_Find_Position(I.Ptr / sizeof(TYPE));
 			I.Ptr += n * sizeof(TYPE);
-			for (; n > 0; n--)
-				*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
+			try {
+				for (; n > 0; n--)
+					*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
+			} catch (...) {
+				IT->_ResetCursor(); throw;
+			}
 			return p;
 		}
 
@@ -1354,12 +1401,16 @@ namespace CoreArray
 			CdString<TYPE> *IT = static_cast< CdString<TYPE>* >(I.Handler);
 			IT->_Find_Position(I.Ptr / sizeof(TYPE));
 			I.Ptr += n * sizeof(TYPE);
-			for (; n > 0; n--)
-			{
-				if (*sel++)
-					*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
-				else
-					IT->_SkipString();
+			try {
+				for (; n > 0; n--)
+				{
+					if (*sel++)
+						*p++ = VAL_CONVERT(MEM_TYPE, StrType, IT->_ReadString());
+					else
+						IT->_SkipString();
+				}
+			} catch (...) {
+				IT->_ResetCursor(); throw;
 			}
 			return p;
 		}

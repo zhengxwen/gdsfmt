@@ -667,6 +667,8 @@ bool CdRA_Read::NextBlock()
 			fCB_ZSize = p[1].CmpStart - p[0].CmpStart;
 			fCB_UZSize = p[1].RawStart - p[0].RawStart;
 		} else {
+			// unknown sizes if the reading fails
+			fCB_ZSize = fCB_UZSize = 0;
 			GetBlockHeader_v1_0();
 			fIndexSize = fBlockIdx + 1;
 			TIndex *p = fIndex + fIndexSize;
@@ -1703,7 +1705,8 @@ ssize_t CdLZ4Decoder::Read(void *Buffer, ssize_t Count)
 {
 	ssize_t OldCount = Count;
 	C_UInt8 *p = (C_UInt8*)Buffer;
-	while (Count > 0)
+	// no more data after an error, until Seek() goes back to the beginning
+	while ((Count > 0) && lz4_context)
 	{
 		if (fBufPtr >= fBufEnd)
 		{
@@ -1720,7 +1723,12 @@ ssize_t CdLZ4Decoder::Read(void *Buffer, ssize_t Count)
 		size_t s = LZ4F_decompress(lz4_context, p, &DstCnt,
 			fBufPtr, &ScrCnt, NULL);
 		if (LZ4F_isError(s))
+		{
+			// the context can not be used any more after an error
+			LZ4F_freeDecompressionContext(lz4_context);
+			lz4_context = NULL;
 			break;
+		}
 
 		fBufPtr += ScrCnt;
 		fCurPosition += DstCnt;
@@ -1744,7 +1752,7 @@ SIZE64 CdLZ4Decoder::Seek(SIZE64 Offset, TdSysSeekOrg Origin)
 {
 	if ((Offset==0) && (Origin==soBeginning))
 	{
-		if (fCurPosition == 0) return 0;
+		if ((fCurPosition == 0) && lz4_context) return 0;
 		LZ4F_freeDecompressionContext(lz4_context);
 		lz4_context = NULL;
 		LZ4F_errorCode_t err =
@@ -2119,14 +2127,15 @@ ssize_t CdLZ4Decoder_RA::Read(void *Buffer, ssize_t Count)
 			{
 				char LZ4Buffer[65536];
 				fStream->ReadData(LZ4Buffer, Len);
-				fStreamPos += sizeof(Len) + Len;
 
-	            _IdxRaw = 1 - _IdxRaw;
 				int decBytes = LZ4_decompress_safe_continue(
-					&lz4_body, LZ4Buffer, fRawBuffer[_IdxRaw], Len,
+					&lz4_body, LZ4Buffer, fRawBuffer[1 - _IdxRaw], Len,
 					LZ4RA_RAW_BUFFER_SIZE);
+				// if it fails, stay at this chunk, so the next reading also fails
 	            if(decBytes <= 0)
     	        	break;
+				fStreamPos += sizeof(Len) + Len;
+	            _IdxRaw = 1 - _IdxRaw;
 	            CntRaw = decBytes;
 	            pRaw = fRawBuffer[_IdxRaw];
 	        } else {

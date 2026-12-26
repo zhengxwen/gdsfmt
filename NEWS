@@ -121,6 +121,11 @@ BUG FIXES
     o a virtual folder could not be deleted, replaced or copied if its linked
       file did not exist
 
+    o after a failed reading of a damaged node, reading other elements of the
+      node could return wrong values without an error until the file was opened
+      again, although these elements were not damaged; now a failed reading
+      has no effect on the next ones
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------

@@ -1424,14 +1424,19 @@ namespace CoreArray
 			TArray *IT = static_cast<TArray*>(I.Handler);
 			C_Int64 idx = I.Ptr;
 			// the values in records
-			while ((n > 0) && (idx < IT->fStreamCount))
-			{
-				IT->Seek(idx);
-				C_Int64 off = idx - IT->fRecIdx;
-				C_Int64 m = IT->fRecLen - off;
-				if (m > n) m = n;
-				p = IT->RecRead(p, off, m);
-				idx += m; n -= m;
+			try {
+				while ((n > 0) && (idx < IT->fStreamCount))
+				{
+					IT->Seek(idx);
+					C_Int64 off = idx - IT->fRecIdx;
+					C_Int64 m = IT->fRecLen - off;
+					if (m > n) m = n;
+					p = IT->RecRead(p, off, m);
+					idx += m; n -= m;
+				}
+			} catch (...) {
+				// no cursor any more, since it stops in the damaged data
+				IT->fRecLen = 0; throw;
 			}
 			// the values in memory
 			if (n > 0)
@@ -1457,11 +1462,17 @@ namespace CoreArray
 				if (n <= 0) break;
 				if (idx < IT->fStreamCount)
 				{
-					IT->Seek(idx);
-					C_Int64 off = idx - IT->fRecIdx;
-					C_Int64 m = IT->fRecLen - off;
-					if (m > n) m = n;
-					p = IT->RecReadSel(p, off, m, sel);
+					C_Int64 m;
+					try {
+						IT->Seek(idx);
+						C_Int64 off = idx - IT->fRecIdx;
+						m = IT->fRecLen - off;
+						if (m > n) m = n;
+						p = IT->RecReadSel(p, off, m, sel);
+					} catch (...) {
+						// no cursor any more, since it stops in the damaged data
+						IT->fRecLen = 0; throw;
+					}
 					idx += m; n -= m; sel += m;
 				} else {
 					p = IT->PendReadSel(p, idx - IT->fStreamCount, n, sel);
