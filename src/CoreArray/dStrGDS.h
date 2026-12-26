@@ -637,6 +637,41 @@ namespace CoreArray
 			fIndexing.Reset(this->fTotalCount);
 		}
 
+		/// compare the cursor with the on-disk checkpoint
+		COREARRAY_INLINE void _CheckCursor()
+		{
+			if (!(this->_CurrentIndex % CdVarLenIndex::STRIDE))
+			{
+				if (!fPersistIndex.Match(this->_CurrentIndex, this->_ActualPosition))
+					_CheckRest();
+			}
+		}
+
+		/// the cursor is not at the checkpoint, so either of them is wrong
+		/** The strings are fine if the rest of them ends at the end of the data,
+		 *  and then the checkpoints are not used any more. **/
+		void _CheckRest()
+		{
+			const C_Int64 idx = this->_CurrentIndex;
+			const SIZE64 pos = this->_ActualPosition;
+			bool ok;
+			fPersistIndex.SetUsable(false);
+			try {
+				while (this->_CurrentIndex < this->fTotalCount) _SkipString();
+				ok = (this->_ActualPosition == this->_TotalSize);
+			} catch (...) { ok = false; }
+			if (!ok)
+			{
+				fPersistIndex.SetUsable(true);
+				throw ErrArray("Damaged strings found before element %lld.",
+					(long long)idx + 1);
+			}
+			this->_CurrentIndex = idx;
+			this->_ActualPosition = pos;
+			fIndexing.Reposition(idx);
+			this->fAllocator.SetPosition(pos);
+		}
+
 		COREARRAY_INLINE TType _ReadString()
 		{
 			TType s;
@@ -649,6 +684,7 @@ namespace CoreArray
 			this->_ActualPosition += sizeof(TYPE) * (s.size() + 1);
 			fIndexing.Forward(this->_ActualPosition);
 			this->_CurrentIndex ++;
+			_CheckCursor();
 			COREARRAY_ENDIAN_LE_TO_NT_ARRAY((TYPE*)s.c_str(), s.size());
 			return s;
 		}
@@ -665,6 +701,7 @@ namespace CoreArray
 			this->_ActualPosition = pos;
 			this->_CurrentIndex ++;
 			fIndexing.Forward(this->_ActualPosition);
+			_CheckCursor();
 		}
 
 		COREARRAY_INLINE void _WriteString(const TType &val)
@@ -1197,6 +1234,41 @@ namespace CoreArray
 			fIndexing.Reset(this->fTotalCount);
 		}
 
+		/// compare the cursor with the on-disk checkpoint
+		COREARRAY_INLINE void _CheckCursor()
+		{
+			if (!(this->_CurrentIndex % CdVarLenIndex::STRIDE))
+			{
+				if (!fPersistIndex.Match(this->_CurrentIndex, this->_ActualPosition))
+					_CheckRest();
+			}
+		}
+
+		/// the cursor is not at the checkpoint, so either of them is wrong
+		/** The strings are fine if the rest of them ends at the end of the data,
+		 *  and then the checkpoints are not used any more. **/
+		void _CheckRest()
+		{
+			const C_Int64 idx = this->_CurrentIndex;
+			const SIZE64 pos = this->_ActualPosition;
+			bool ok;
+			fPersistIndex.SetUsable(false);
+			try {
+				while (this->_CurrentIndex < this->fTotalCount) _SkipString();
+				ok = (this->_ActualPosition == this->_TotalSize);
+			} catch (...) { ok = false; }
+			if (!ok)
+			{
+				fPersistIndex.SetUsable(true);
+				throw ErrArray("Damaged strings found before element %lld.",
+					(long long)idx + 1);
+			}
+			this->_CurrentIndex = idx;
+			this->_ActualPosition = pos;
+			fIndexing.Reposition(idx);
+			this->fAllocator.SetPosition(pos);
+		}
+
 		COREARRAY_INLINE TType _ReadString()
 		{
 			// get the length of string
@@ -1222,6 +1294,7 @@ namespace CoreArray
 			this->_ActualPosition += len_byte;
 			fIndexing.Forward(this->_ActualPosition);
 			this->_CurrentIndex ++;
+			_CheckCursor();
 			return s;
 		}
 
@@ -1242,6 +1315,7 @@ namespace CoreArray
 				this->fAllocator.SetPosition(this->_ActualPosition);
 			fIndexing.Forward(this->_ActualPosition);
 			this->_CurrentIndex ++;
+			_CheckCursor();
 		}
 
 		COREARRAY_INLINE void _WriteString(const TType &val)

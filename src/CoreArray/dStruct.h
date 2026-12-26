@@ -78,16 +78,24 @@ namespace CoreArray
 		 *  readers of either vintage simply do not find the other's. **/
 		static const char *VarName() { return "INDEX"; }
 
-		CdVarLenIndex() { fStream = NULL; }
+		CdVarLenIndex() { Clear(); }
 
 		COREARRAY_INLINE CdBlockStream *Stream() const { return fStream; }
 
-		void Clear() { fStream = NULL; }
-		void Attach(CdBlockStream *Stream) { fStream = Stream; }
+		void Clear() { fStream = NULL; fUsable = true; }
+		void Attach(CdBlockStream *Stream) { fStream = Stream; fUsable = true; }
+
+		/// whether Lookup() can use the checkpoints, true by default
+		void SetUsable(bool val) { fUsable = val; }
 
 		/// the last checkpoint at or before Index, if there is a usable one
 		/** \return true if OutIndex/OutPos were set to a checkpoint **/
 		bool Lookup(C_Int64 Index, C_Int64 &OutIndex, SIZE64 &OutPos) const;
+
+		/// return false if the checkpoint at element Index is not Pos
+		/** \param Index    a multiple of STRIDE
+		 *  \return true if there is no usable checkpoint at Index **/
+		bool Match(C_Int64 Index, SIZE64 Pos) const;
 
 		/// record the byte offset of element Index, a multiple of STRIDE
 		/** It is ignored if the checkpoint before it is missing. **/
@@ -108,6 +116,7 @@ namespace CoreArray
 
 	protected:
 		CdBlockStream *fStream;  ///< the GDS stream holding the table
+		bool fUsable;  ///< false if the checkpoints do not match the data
 	};
 
 

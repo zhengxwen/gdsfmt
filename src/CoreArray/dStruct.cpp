@@ -47,7 +47,7 @@ static const char *ERR_SVTYPE = "Invalid SVType.";
 
 bool CdVarLenIndex::Lookup(C_Int64 Index, C_Int64 &OutIndex, SIZE64 &OutPos) const
 {
-	if (!fStream || (Index < STRIDE)) return false;
+	if (!fStream || !fUsable || (Index < STRIDE)) return false;
 	C_Int64 i = Index / STRIDE;
 	// checkpoints are written in order, so the stream size says how many
 	// exist -- while data is being written the table trails it, and a lookup
@@ -70,6 +70,17 @@ bool CdVarLenIndex::Lookup(C_Int64 Index, C_Int64 &OutIndex, SIZE64 &OutPos) con
 		}
 	}
 	return false;
+}
+
+bool CdVarLenIndex::Match(C_Int64 Index, SIZE64 Pos) const
+{
+	const C_Int64 i = Index / STRIDE;
+	if (!fStream || !fUsable || (i < 1)) return true;
+	if (i > fStream->GetSize() / GDS_POS_SIZE) return true;
+	fStream->SetPosition((i-1)*GDS_POS_SIZE);
+	TdGDSPos p;
+	BYTE_LE<CdStream>(fStream) >> p;
+	return (SIZE64(p) == Pos) || (SIZE64(p) < i * STRIDE);  // or a gap
 }
 
 void CdVarLenIndex::Store(C_Int64 Index, SIZE64 Pos)
