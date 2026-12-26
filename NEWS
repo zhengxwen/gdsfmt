@@ -138,6 +138,10 @@ BUG FIXES
 
     o `put.attr.gdsn()` gives an error if the node could not be loaded
 
+    o `cleanup.gds()` failed with an error like "No class 'dInt32' in the GDS
+      system." if no GDS file had been created or opened before in the R
+      session
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

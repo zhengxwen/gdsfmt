@@ -528,6 +528,10 @@ COREARRAY_DLL_EXPORT SEXP gdsTidyUp(SEXP FileName, SEXP Sort, SEXP Verbose)
 
 	COREARRAY_TRY
 
+		// to register CoreArray classes and objects, since no GDS file may have
+		// been opened before
+		RegisterClass();
+
 		CdGDSFile file(fn, CdGDSFile::dmOpenReadWrite);
 		C_Int64 old_s = file.GetFileSize();
 		if (verbose_flag == TRUE)
