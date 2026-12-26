@@ -412,6 +412,8 @@ namespace CoreArray
 		/// destructor
 		virtual ~CdSpArray()
 		{
+			// the base destructor can no longer reach the zeros held in memory;
+			// Synchronize() or CloseWriter() gives an error if it fails
 			try { SpWriteZero(this->fAllocator); } catch (...) { }
 		}
 

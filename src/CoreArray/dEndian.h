@@ -137,7 +137,7 @@ namespace CoreArray
 		}
 
 	private:
-		/// the number of exceptions being handled when the object is created
+		/// the number of uncaught exceptions when the object is created
 		int fNumExcept;
 
 		static int _NumExcept()
