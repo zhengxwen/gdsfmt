@@ -67,7 +67,7 @@ static SEXP ToHex(C_UInt8 Code[], size_t Len)
 // Call the hash update function, chunking the input so the length always
 // fits in C_UInt32. MD5/SHA1/SHA256 in the 'digest' package take a 32-bit
 // length argument; passing a size_t larger than UINT32_MAX silently
-// truncates, producing a wrong hash. SHA384/SHA512 take size_t, so
+// truncates, producing a wrong hash. SHA512 takes size_t, so
 // chunking is harmless there.
 #define DIGEST_UPDATE(fun, ptr, len)    do { \
 	const C_UInt8 *_dpp = (const C_UInt8*)(ptr); \
@@ -267,36 +267,18 @@ static SEXP digest_sha256(PdGDSObj Obj, C_SVType SV, bool is_factor, bool use_R_
 	return ToHex(digest, 32);
 }
 
-/// SHA384 hash code
-static SEXP digest_sha384(PdGDSObj Obj, C_SVType SV, bool is_factor, bool use_R_obj)
+/// SHA512 or SHA384 hash code
+/** There are no SHA384 functions in the package 'digest'. SHA384 is SHA512 with
+ *  other initial values, and only the first 48 bytes of the result are used. **/
+static SEXP digest_sha512(PdGDSObj Obj, C_SVType SV, bool is_factor, bool use_R_obj,
+	bool is_sha384)
 {
-	INIT_HASH_PROC
-	typedef struct _SHA384_CTX {
-		C_UInt64 state[8];
-		C_UInt64 bitcount[2];
-		C_UInt8	buffer[128];
-		char tmp[1024];
-	} SHA384_CTX;
+	static const C_UInt64 SHA384_INIT[8] = {
+		0xCBBB9D5DC1059ED8ULL, 0x629A292A367CD507ULL,
+		0x9159015A3070DD17ULL, 0x152FECD8F70E5939ULL,
+		0x67332667FFC00B31ULL, 0x8EB44A8768581511ULL,
+		0xDB0C2E0D64F98FA7ULL, 0x47B5481DBEFA4FA4ULL };
 
-	void (*SHA384_Init)(SHA384_CTX *);
-	void (*SHA384_Update)(SHA384_CTX *, const C_UInt8 *, size_t);
-	void (*SHA384_Final)(C_UInt8[48], SHA384_CTX *);
-	LOAD_DIGEST(SHA384_Init);
-	LOAD_DIGEST(SHA384_Update);
-	LOAD_DIGEST(SHA384_Final);
-
-	SHA384_CTX ctx;
-	(*SHA384_Init)(&ctx);
-	COMPUTE_DIGEST(SHA384_Update);
-
-	C_UInt8 digest[48];
-	(*SHA384_Final)(digest, &ctx);
-	return ToHex(digest, 48);
-}
-
-/// SHA512 hash code
-static SEXP digest_sha512(PdGDSObj Obj, C_SVType SV, bool is_factor, bool use_R_obj)
-{
 	INIT_HASH_PROC
 	typedef struct _SHA512_CTX {
 		C_UInt64 state[8];
@@ -314,11 +296,12 @@ static SEXP digest_sha512(PdGDSObj Obj, C_SVType SV, bool is_factor, bool use_R_
 
 	SHA512_CTX ctx;
 	(*SHA512_Init)(&ctx);
+	if (is_sha384) memcpy(ctx.state, SHA384_INIT, sizeof(SHA384_INIT));
 	COMPUTE_DIGEST(SHA512_Update);
 
 	C_UInt8 digest[64];
 	(*SHA512_Final)(digest, &ctx);
-	return ToHex(digest, 64);
+	return ToHex(digest, is_sha384 ? 48 : 64);
 }
 
 
@@ -371,10 +354,10 @@ COREARRAY_DLL_EXPORT SEXP gdsDigest(SEXP Node, SEXP Algorithm, SEXP UseRObj)
 			rv_ans = digest_sha256(Obj, SV, is_factor, use_R_obj);
         } else if (strcmp(algo, "sha384") == 0)
         {
-			rv_ans = digest_sha384(Obj, SV, is_factor, use_R_obj);
+			rv_ans = digest_sha512(Obj, SV, is_factor, use_R_obj, true);
 		} else if (strcmp(algo, "sha512") == 0)
         {
-			rv_ans = digest_sha512(Obj, SV, is_factor, use_R_obj);
+			rv_ans = digest_sha512(Obj, SV, is_factor, use_R_obj, false);
         } else
 			throw ErrGDSFile("Unknown digest method.");
 

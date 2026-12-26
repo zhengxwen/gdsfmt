@@ -47,6 +47,23 @@ test.digest <- function()
 }
 
 
+test.digest.sha384 <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n>>>> test.digest.sha384 <<<<\n")
+
+	f <- createfn.gds("test.gds")
+	n <- add.gdsn(f, "raw", charToRaw("abc"))
+	checkEquals(unname(digest.gdsn(n, "sha384")), paste0(
+		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded163",
+		"1a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"), "sha384 digest")
+	closefn.gds(f)
+
+	# delete the temporary file
+	unlink("test.gds", force=TRUE)
+}
+
+
 test.digest.factor <- function()
 {
 	verbose <- options("test.verbose")$test.verbose
