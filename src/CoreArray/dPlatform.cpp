@@ -1570,6 +1570,37 @@ bool CoreArray::FileExists(const string &FileName)
 	return (stat(FileName.c_str(), &sb) == 0);
 }
 
+#if defined(COREARRAY_PLATFORM_WINDOWS)
+/// get the information identifying a file, stat() gives no file ID on Windows
+static bool GetFileInfo(const string &FileName, BY_HANDLE_FILE_INFORMATION &Info)
+{
+	// no access right is needed, so it works if the file has been opened
+	HANDLE H = CreateFileA(FileName.c_str(), 0,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+	if (H == INVALID_HANDLE_VALUE) return false;
+	bool ok = (GetFileInformationByHandle(H, &Info) != 0);
+	CloseHandle(H);
+	return ok;
+}
+#endif
+
+bool CoreArray::IsSameFile(const string &FileName1, const string &FileName2)
+{
+#if defined(COREARRAY_PLATFORM_WINDOWS)
+	BY_HANDLE_FILE_INFORMATION f1, f2;
+	return GetFileInfo(FileName1, f1) && GetFileInfo(FileName2, f2) &&
+		(f1.dwVolumeSerialNumber == f2.dwVolumeSerialNumber) &&
+		(f1.nFileIndexHigh == f2.nFileIndexHigh) &&
+		(f1.nFileIndexLow == f2.nFileIndexLow);
+#else
+	struct stat f1, f2;
+	return (stat(FileName1.c_str(), &f1) == 0) &&
+		(stat(FileName2.c_str(), &f2) == 0) &&
+		(f1.st_dev == f2.st_dev) && (f1.st_ino == f2.st_ino);
+#endif
+}
+
 int CoreArray::FileRemove(const string &FileName)
 {
 #if defined(COREARRAY_PLATFORM_WINDOWS)

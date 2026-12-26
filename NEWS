@@ -142,6 +142,15 @@ BUG FIXES
       system." if no GDS file had been created or opened before in the R
       session
 
+    o if a virtual folder linked to its own GDS file, directly or via the
+      virtual folders of other files, `ls.gdsn(, recursive=TRUE)` and `print(,
+      all=TRUE)` opened the file again and again until no more file could be
+      opened, and adding a node via this link damaged the GDS file; now such a
+      virtual folder can not be opened, as if the linked file did not exist
+
+    o a virtual folder could not be deleted, replaced or copied if its linked
+      file did not exist
+
 
 CHANGES IN VERSION 1.50.1
 -------------------------

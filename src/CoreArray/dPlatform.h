@@ -326,6 +326,10 @@ namespace CoreArray
 		const char *tempdir);
 	/// test if the file exists
 	COREARRAY_DLL_DEFAULT bool FileExists(const string &FileName);
+	/// test if the two names refer to the same existing file on disk, e.g., via
+	/// a symbolic link or a different path
+	COREARRAY_DLL_DEFAULT bool IsSameFile(const string &FileName1,
+		const string &FileName2);
 	/// remove a file on disk (UTF-8 filename, handles non-ASCII on Windows);
 	/// returns 0 on success, otherwise an errno-style error code
 	COREARRAY_DLL_DEFAULT int FileRemove(const string &FileName);

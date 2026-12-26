@@ -2108,8 +2108,20 @@ bool CdGDSVirtualFolder::IsLoaded(bool Silent)
 		fn.append(fLinkFileName);
 
 		// open the linking GDS file
-		CdGDSFile *f = new CdGDSFile;
+		CdGDSFile *f = NULL;
 		try {
+			// not a file that this folder is in, directly or via the virtual
+			// folders of other files, otherwise the folders have no end
+			for (CdGDSFile *p = file; p; )
+			{
+				static const char *ERR_LINK_SELF =
+					"The virtual folder links back to the GDS file '%s' containing it.";
+				if (IsSameFile(RawText(fn), RawText(p->FileName())))
+					throw ErrGDSObj(ERR_LINK_SELF, fLinkFileName.c_str());
+				CdGDSVirtualFolder *v = p->fRoot.fVFolder;
+				p = v ? v->GDSFile() : NULL;
+			}
+			f = new CdGDSFile;
 			f->LoadFile(fn.c_str(), file->ReadOnly());
 			f->fRoot.fFolder = fFolder;
 			f->fRoot.fVFolder = this;
@@ -2260,8 +2272,9 @@ int CdGDSVirtualFolder::IndexObj(CdGDSObj *Obj)
 
 bool CdGDSVirtualFolder::HasChild(CdGDSObj *Obj, bool Recursive)
 {
-	_CheckLinked();
-	return fLinkFile->Root().HasChild(Obj, Recursive);
+	// no object exists in the linked file if it has not been opened, so a
+	// virtual folder which can not be opened can still be deleted
+	return fLinkFile && fLinkFile->Root().HasChild(Obj, Recursive);
 }
 
 int CdGDSVirtualFolder::NodeCount()
