@@ -91,40 +91,32 @@ BUG FIXES
 
     o a thread was detached after being joined, which is undefined behavior
 
-    o if a thread could not be created (e.g., too many threads), the program
-      could still wait for it and delete it twice, which might crash R
-      depending on the platform; now only the error is given
+    o R might crash if a thread could not be created
 
-    o `diagnosis.gds()` crashed R if a node could not be loaded from a damaged
-      GDS file
+    o `diagnosis.gds()` crashed R on a node that could not be loaded
 
-    o R could crash when the attributes of a node were damaged
+    o R could crash on a node with damaged attributes
 
-    o R was terminated if an error occurred when a GDS file was closed: e.g.,
-      no space left on the disk for the remaining compressed data, or a node
-      of a damaged file was copied, or changed by `put.attr.gdsn()`; now
-      `closefn.gds()` gives the error after closing the file, and the other
-      nodes are saved.  The same for `unload.gdsn()` and `getfile.gdsn()`
+    o `closefn.gds()`, `unload.gdsn()` and `getfile.gdsn()` give an error
+      instead of terminating R if the data can not be saved (e.g., disk full)
 
-    o `put.attr.gdsn()` gives an error if the node could not be loaded
+    o `put.attr.gdsn()` gives an error on a node that could not be loaded
 
-    o `cleanup.gds()` failed with an error like "No class 'dInt32' in the GDS
-      system." if no GDS file had been created or opened before in the R
+    o `cleanup.gds()` failed if no GDS file had been opened before in the R
       session
 
-    o if a virtual folder linked to its own GDS file, directly or via the
-      virtual folders of other files, `ls.gdsn(, recursive=TRUE)` and `print(,
-      all=TRUE)` opened the file again and again until no more file could be
-      opened, and adding a node via this link damaged the GDS file; now such a
-      virtual folder can not be opened, as if the linked file did not exist
+    o a virtual folder linking to its own GDS file, directly or via other
+      files, can not be opened any more: `ls.gdsn(, recursive=TRUE)` and
+      `print(, all=TRUE)` opened the file again and again
 
     o a virtual folder could not be deleted, replaced or copied if its linked
       file did not exist
 
-    o after a failed reading of a damaged node, reading other elements of the
-      node could return wrong values without an error until the file was opened
-      again, although these elements were not damaged; now a failed reading
-      has no effect on the next ones
+    o after a failed reading of a damaged node, its undamaged elements could be
+      read incorrectly without an error
+
+    o `readex.gdsn()` with a selection may return wrong values or crashed R on
+      "vl_int" and "vl_uint" nodes with 9-byte values (e.g., NA in "vl_uint")
 
 
 CHANGES IN VERSION 1.50.2
