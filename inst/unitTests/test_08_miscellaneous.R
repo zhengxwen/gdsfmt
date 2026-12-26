@@ -519,3 +519,46 @@ test.moveto.into <- function()
 
 	closefn.gds(f)
 }
+
+
+test.virtual_folder.self_link <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n>>>> test.virtual_folder.self_link <<<<\n")
+
+	on.exit(unlink(c("test.gds", "test2.gds"), force=TRUE))
+
+	f <- createfn.gds("test2.gds")
+	add.gdsn(f, "y", 1:5)
+	closefn.gds(f)
+
+	# links to the file itself, and to another file
+	f <- createfn.gds("test.gds")
+	add.gdsn(f, "x", 1:10)
+	addfolder.gdsn(f, "self1", type="virtual", gds.fn="test.gds")
+	addfolder.gdsn(f, "self2", type="virtual", gds.fn="./test.gds")
+	addfolder.gdsn(f, "other", type="virtual", gds.fn="test2.gds")
+
+	check <- function(f, msg)
+	{
+		for (nm in c("self1", "self2"))
+		{
+			d <- objdesp.gdsn(index.gdsn(f, nm))
+			checkIdentical(d$good, FALSE, paste(msg, nm))
+			checkTrue(grepl("links back", d$message), paste(msg, nm, "message"))
+		}
+		checkTrue(objdesp.gdsn(index.gdsn(f, "other"))$good, paste(msg, "other"))
+		checkIdentical(read.gdsn(index.gdsn(f, "other/y")), 1:5,
+			paste(msg, "read the other file"))
+		checkIdentical(read.gdsn(index.gdsn(f, "x")), 1:10, paste(msg, "read"))
+	}
+
+	check(f, "new file")
+	closefn.gds(f)
+	f <- openfn.gds("test.gds")
+	check(f, "read-only")
+	# it should return, with an error
+	checkException(ls.gdsn(f, recursive=TRUE), "ls.gdsn(recursive=TRUE)",
+		silent=TRUE)
+	closefn.gds(f)
+}

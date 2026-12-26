@@ -627,12 +627,17 @@ static inline C_UInt32 div100_u32(C_UInt32 v)
 	return (C_UInt32)(((C_UInt64)v * 0x51EB851FULL) >> 37);
 }
 
+#if defined(__SIZEOF_INT128__)
+// '__extension__' avoids the warning that it is not a type of ISO C++
+__extension__ typedef unsigned __int128 TUInt128;
+#endif
+
 // v / 10 for v in [0, 2^64)
 __attribute__((unused))
 static inline C_UInt64 div10_u64(C_UInt64 v)
 {
 #if defined(__SIZEOF_INT128__)
-	return (C_UInt64)(((unsigned __int128)v * 0xCCCCCCCCCCCCCCCDULL) >> 67);
+	return (C_UInt64)(((TUInt128)v * 0xCCCCCCCCCCCCCCCDULL) >> 67);
 #else
 	// Hacker's Delight shift-add approximation for /10
 	C_UInt64 q = (v >> 1) + (v >> 2);
@@ -651,7 +656,7 @@ static inline C_UInt64 div10_u64(C_UInt64 v)
 static inline C_UInt64 div100_u64(C_UInt64 v)
 {
 #if defined(__SIZEOF_INT128__)
-	return (C_UInt64)(((unsigned __int128)v * 0x28F5C28F5C28F5C3ULL) >> 66);
+	return (C_UInt64)(((TUInt128)v * 0x28F5C28F5C28F5C3ULL) >> 66);
 #else
 	// Use two applications of div10
 	return div10_u64(div10_u64(v));

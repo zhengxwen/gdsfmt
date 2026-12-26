@@ -12,9 +12,11 @@ source(system.file("unitTests", "include.r", package="gdsfmt"))
 # helpers
 #
 
-# the bytes of the data stream of a node
+# the bytes of the data stream of a node, or NULL on Windows, where a file
+# opened by gdsfmt for writing can not be read by others
 .rle_raw <- function(node, fn)
 {
+	if (.Platform$OS.type == "windows") return(NULL)
 	d <- diagnosis.gds(node)$data
 	con <- file(fn, "rb")
 	on.exit(close(con))
@@ -87,19 +89,22 @@ test.rle.format <- function()
 	sync.gds(f)
 
 	fn <- "tmp_rle.gds"
-	checkIdentical(.rle_raw(a, fn), as.raw(c(0x7D, 5, 0, 0, 0)), "REPEAT, 1-byte header")
-	checkIdentical(.rle_raw(b, fn), as.raw(c(0x81, 0x01, 5, 0, 0, 0)), "REPEAT, 2-byte header")
-	checkIdentical(.rle_raw(s, fn), as.raw(c(0x83, 0x80, 0x01, 1, 0, 0, 0, 1, 0, 0, 0)),
-		"STEP, 3-byte header")
-	checkIdentical(.rle_raw(l, fn), as.raw(c(0x04, 1, 0, 0, 0, 5, 0, 0, 0, 2, 0, 0, 0)),
-		"LITERAL")
-	checkIdentical(.rle_raw(u, fn), as.raw(c(0x0F, 0xFE, 0x01)), "uint8 STEP")
-	checkIdentical(.rle_raw(t1, fn), as.raw(c(0x7F, 0x01, 0x61)), "string REPEAT, 1-byte header")
-	checkIdentical(.rle_raw(t2, fn), as.raw(c(0x81, 0x01, 0x01, 0x61)),
-		"string REPEAT, 2-byte header")
-	checkIdentical(.rle_raw(t3, fn), as.raw(c(0x02, 0x01, 0x61, 0x02, 0x62, 0x63)),
-		"string LITERAL")
-	checkIdentical(.rle_raw(d, fn)[1L], as.raw(0x0B), "double STEP header")
+	if (.Platform$OS.type != "windows")
+	{
+		checkIdentical(.rle_raw(a, fn), as.raw(c(0x7D, 5, 0, 0, 0)), "REPEAT, 1-byte header")
+		checkIdentical(.rle_raw(b, fn), as.raw(c(0x81, 0x01, 5, 0, 0, 0)), "REPEAT, 2-byte header")
+		checkIdentical(.rle_raw(s, fn), as.raw(c(0x83, 0x80, 0x01, 1, 0, 0, 0, 1, 0, 0, 0)),
+			"STEP, 3-byte header")
+		checkIdentical(.rle_raw(l, fn), as.raw(c(0x04, 1, 0, 0, 0, 5, 0, 0, 0, 2, 0, 0, 0)),
+			"LITERAL")
+		checkIdentical(.rle_raw(u, fn), as.raw(c(0x0F, 0xFE, 0x01)), "uint8 STEP")
+		checkIdentical(.rle_raw(t1, fn), as.raw(c(0x7F, 0x01, 0x61)), "string REPEAT, 1-byte header")
+		checkIdentical(.rle_raw(t2, fn), as.raw(c(0x81, 0x01, 0x01, 0x61)),
+			"string REPEAT, 2-byte header")
+		checkIdentical(.rle_raw(t3, fn), as.raw(c(0x02, 0x01, 0x61, 0x02, 0x62, 0x63)),
+			"string LITERAL")
+		checkIdentical(.rle_raw(d, fn)[1L], as.raw(0x0B), "double STEP header")
+	}
 	checkEquals(.rle_size(d), 17, "double STEP size")
 
 	# header lengths at their limits
