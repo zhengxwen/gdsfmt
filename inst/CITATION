@@ -1,8 +1,8 @@
 citHeader("To cite gdsfmt in publications use:")
 
-citEntry(entry="Article",
+bibentry(bibtype="Article",
     title = "A High-performance Computing Toolset for Relatedness and Principal Component Analysis of SNP Data",
-    author = personList(person("Xiuwen", "Zheng"), person("David", "Levine"),
+    author = c(person("Xiuwen", "Zheng"), person("David", "Levine"),
         person("Jess", "Shen"), person("Stephanie", "Gogarten"),
         person("Cathy", "Laurie"), person("Bruce", "Weir")),
     journal = "Bioinformatics",
@@ -17,9 +17,9 @@ citEntry(entry="Article",
             "Bioinformatics 2012; doi: 10.1093/bioinformatics/bts606")
 )
 
-citEntry(entry="Article",
+bibentry(bibtype="Article",
     title = "SeqArray -- A storage-efficient high-performance data format for WGS variant calls",
-    author = personList(person("Xiuwen", "Zheng"), person("Stephanie", "Gogarten"),
+    author = c(person("Xiuwen", "Zheng"), person("Stephanie", "Gogarten"),
         person("Michael", "Lawrence"), person("Adrienne", "Stilp"), person("Matthew", "Conomos"),
         person("Bruce", "Weir"), person("Cathy", "Laurie"), person("David", "Levine")),
     journal = "Bioinformatics",
