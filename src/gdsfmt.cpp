@@ -2610,7 +2610,8 @@ COREARRAY_DLL_LOCAL void _GDS_DataFmt(SEXP Data, SEXP ValList, size_t st)
 				Rf_error("Unknown type for replacing values.");
 		}
 
-		#define REPLACE_HEADER(SEXP_TYPE, TYPE, FUNC)    \
+		// EQUAL: whether the value I is equal to pValue[k]
+		#define REPLACE(SEXP_TYPE, TYPE, FUNC, EQUAL)    \
 			if (TYPEOF(Value) != SEXP_TYPE) \
 			{ \
 				Value = PROTECT(Rf_coerceVector(Value, SEXP_TYPE)); \
@@ -2628,36 +2629,25 @@ COREARRAY_DLL_LOCAL void _GDS_DataFmt(SEXP Data, SEXP ValList, size_t st)
 			TYPE *p = FUNC(Data); \
 			for (R_xlen_t n = XLENGTH(Data); n > 0; n--, p++) \
 			{ \
-				TYPE *s = pValue; \
+				const TYPE I = *p; \
 				R_xlen_t k = 0; \
-				for (TYPE I = *p; k < nVal; k++)
-
-		#define REPLACE_END    \
-					if (*s++ == I) break; \
+				while ((k < nVal) && !(EQUAL)) k++; \
 				if (k < nVal) \
 					*p = (nValRep <= 1) ? pValRep[0] : pValRep[k]; \
 			}
 
-		#define REPLACE(SEXP_TYPE, TYPE, FUNC)    \
-			REPLACE_HEADER(SEXP_TYPE, TYPE, FUNC) \
-			REPLACE_END
-
 		if (Rf_isInteger(Data))
 		{
-			REPLACE(INTSXP, int, INTEGER)
+			REPLACE(INTSXP, int, INTEGER, pValue[k] == I)
 		} else if (Rf_isLogical(Data))
 		{
-			REPLACE(LGLSXP, int, LOGICAL)
+			REPLACE(LGLSXP, int, LOGICAL, pValue[k] == I)
 		} else if (IS_RAW(Data))
 		{
-			REPLACE(RAWSXP, Rbyte, RAW)
+			REPLACE(RAWSXP, Rbyte, RAW, pValue[k] == I)
 		} else if (Rf_isReal(Data))
 		{
-			REPLACE_HEADER(REALSXP, double, REAL)
-				if (EqualFloat(*s++, I)) break;
-				if (k < nVal)
-					*p = (nValRep <= 1) ? pValRep[0] : pValRep[k];
-			}
+			REPLACE(REALSXP, double, REAL, EqualFloat(pValue[k], I))
 		} else if (IS_CHARACTER(Data))
 		{
 			if (TYPEOF(Value) != STRSXP)

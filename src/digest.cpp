@@ -61,7 +61,7 @@ static SEXP ToHex(C_UInt8 Code[], size_t Len)
 	if (!f) throw ErrGDSFile( \
 		"Cannot resolve '" #name "' in package 'digest'; " \
 		"please install/update the 'digest' package."); \
-	*reinterpret_cast<DL_FUNC*>(&name) = f; \
+	memcpy(&name, &f, sizeof(f)); \
 }
 
 // Call the hash update function, chunking the input so the length always
