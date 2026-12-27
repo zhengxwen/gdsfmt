@@ -156,6 +156,9 @@ BUG FIXES
     o after `showfile.gds(closeall=TRUE)`, the R object of a closed file could
       close, read or modify a file opened later
 
+    o a compressed node still in writing mode could not be read if R stopped
+      unexpectedly, even if `sync.gds()` had been called
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------

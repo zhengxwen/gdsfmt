@@ -18,14 +18,13 @@ Keep in mind that the new file may not actually be written to disk, until
 R shuts down, all GDS files created or opened would be automatically closed.
 
     A compressed node still in writing mode (see \code{\link{readmode.gdsn}})
-is an exception: its compressed data are complete only after
-\code{\link{readmode.gdsn}} or \code{\link{closefn.gds}} is called, and
-\code{sync.gds} does not complete them. If R stops unexpectedly before that,
-the data of this node cannot be read from the file, while the other nodes can
-still be read. To keep the node readable in such a case, call
-\code{\link{readmode.gdsn}} on it before \code{sync.gds}; no more data can be
-appended to it afterwards, unless it is decompressed by
-\code{\link{compression.gdsn}(node, compress="")}.
+is also saved, and more data can be appended to it afterwards. If R stops
+unexpectedly later, the node has the data added before the last call of
+\code{sync.gds}; if its values do not use whole bytes (e.g., "bit2"), the last
+few values, or the last column of a matrix, may be missing. The file may have to
+be opened by \code{\link{openfn.gds}(, allow.error=TRUE)} in such a case.
+Calling \code{sync.gds} often, e.g., each time after appending a few values,
+makes the compressed data larger, since the data cannot be compressed together.
 }
 \value{
     None.

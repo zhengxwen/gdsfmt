@@ -128,3 +128,85 @@ test.damaged.variable_length <- function()
 		closefn.gds(f)
 	}
 }
+
+
+# R stops unexpectedly after sync.gds(), when compressed nodes are being written
+test.damaged.sync_compressed <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n>>>> test.damaged.sync_compressed <<<<\n")
+
+	# a file being written cannot be copied on Windows
+	if (.Platform$OS.type == "windows") return(invisible())
+
+	on.exit({
+		try(closefn.gds(f), silent=TRUE)
+		try(closefn.gds(f2), silent=TRUE)
+		unlink(c("test.gds", "test2.gds"), force=TRUE)
+	})
+	set.seed(1000)
+
+	newval <- function(st, n)
+	{
+		switch(st,
+			bit2 = sample(0:3, n, replace=TRUE),
+			string = as.character(sample.int(1e6, n, replace=TRUE)),
+			sp.int32 = sample(c(0L, 0L, 0L, 1:100), n, replace=TRUE),
+			rle.int32 = rep(sample.int(100, n, replace=TRUE), length.out=n, each=3),
+			sample.int(1e6, n, replace=TRUE))
+	}
+
+	st <- c("int32", "bit2", "string", "sp.int32", "rle.int32")
+	for (cp in c("ZIP", "ZIP_RA:16K", "LZ4", "LZ4_RA:16K", "LZMA", "LZMA_RA:32K"))
+	{
+		f <- createfn.gds("test.gds")
+		nodes <- lapply(st, function(s) add.gdsn(f, s, storage=s, compress=cp))
+		names(nodes) <- st
+		val <- lapply(nodes, function(n) NULL)
+
+		append <- function(n)
+		{
+			for (s in st)
+			{
+				v <- newval(s, n)
+				append.gdsn(nodes[[s]], v)
+				val[[s]] <<- c(val[[s]], v)
+			}
+		}
+		# a copy of the file is what is left if R stops at this moment
+		check <- function(val, msg)
+		{
+			file.copy("test.gds", "test2.gds", overwrite=TRUE)
+			f2 <<- openfn.gds("test2.gds")
+			for (s in st)
+			{
+				v <- val[[s]]
+				# without the values which do not fill a byte
+				if (s == "bit2") v <- v[seq_len(length(v) %/% 4L * 4L)]
+				checkEquals(v, read.gdsn(index.gdsn(f2, s), .sparse=FALSE),
+					paste(cp, s, msg))
+			}
+			closefn.gds(f2)
+		}
+
+		append(5003L)
+		sync.gds(f)
+		val1 <- val
+		check(val1, "after sync.gds()")
+		for (i in 1:4)
+		{
+			append(30001L)
+			check(val1, paste("and appending", i))
+		}
+		sync.gds(f)
+		check(val, "after sync.gds() again")
+		append(100L)
+		closefn.gds(f)
+
+		f <- openfn.gds("test.gds")
+		for (s in st)
+			checkEquals(val[[s]], read.gdsn(index.gdsn(f, s), .sparse=FALSE),
+				paste(cp, s, "closed"))
+		closefn.gds(f)
+	}
+}

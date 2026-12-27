@@ -2880,7 +2880,36 @@ void CdGDSFile::SyncFile()
 {
 	if (fStream == NULL)
 		throw ErrGDSFile(ERR_GDS_SAVE);
-	fRoot._UpdateAll();
+
+	// the compressed data of the nodes still in writing mode
+	struct _SyncNodes
+	{
+		string err_msg;  // the first error
+		void Run(CdGDSFolder &Folder)
+		{
+			vector<CdGDSFolder::TNode>::iterator it;
+			for (it = Folder.fList.begin(); it != Folder.fList.end(); it++)
+			{
+				if (!it->Obj) continue;
+				try {
+					if (dynamic_cast<CdGDSFolder*>(it->Obj))
+						Run(*static_cast<CdGDSFolder*>(it->Obj));
+					else if (dynamic_cast<CdAllocArray*>(it->Obj))
+						static_cast<CdAllocArray*>(it->Obj)->SyncWriter();
+				} catch (exception &E) {
+					if (err_msg.empty()) err_msg = E.what();
+				}
+			}
+		}
+	} Sync;
+
+	try {
+		fRoot._UpdateAll();
+	} catch (exception &E) {
+		Sync.err_msg = E.what();
+	}
+	Sync.Run(fRoot);
+	if (!Sync.err_msg.empty()) throw ErrGDSFile(Sync.err_msg);
 }
 
 void CdGDSFile::SaveAsFile(const UTF8String &fn)
@@ -3137,7 +3166,8 @@ void CdGDSFile::CloseFile()
 		// the first error is given after everything is released
 		_FinishNodes Finish;
 		try {
-			SyncFile();
+			// not SyncFile(), since CloseWriter() will be called below
+			fRoot._UpdateAll();
 		} catch (exception &E) {
 			Finish.err_msg = E.what();
 		}

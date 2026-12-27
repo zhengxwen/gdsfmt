@@ -24,9 +24,9 @@ please call \code{compression.gdsn(node, compress="")} to decompress data
 first.
 
     In writing mode, the compressed data in the file are complete only after
-\code{readmode.gdsn} or \code{\link{closefn.gds}} is called, even if
-\code{\link{sync.gds}} has been called. If R stops unexpectedly before that,
-the data of the node cannot be read from the file. Calling
+\code{readmode.gdsn} or \code{\link{closefn.gds}} is called. If R stops
+unexpectedly before that, only the data added before the last call of
+\code{\link{sync.gds}} can be read from the file. Calling
 \code{readmode.gdsn} once all data have been added avoids this.
 }
 \value{

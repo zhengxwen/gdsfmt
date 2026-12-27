@@ -363,12 +363,24 @@ namespace CoreArray
 		COREARRAY_INLINE SIZE64 TotalIn() const { return fTotalIn; }
 		COREARRAY_INLINE SIZE64 TotalOut() const { return fTotalOut; }
 
+		/// make the data written so far readable from the stream, even if
+		/// Close() is never called; more data can be written afterwards
+		virtual void SyncData();
+
 	protected:
 		CdStream *fStream;
 		SIZE64 fStreamPos, fStreamBase;
 		SIZE64 fTotalIn, fTotalOut;
+		/// fTotalIn in the last call of SyncData(), or -1
+		SIZE64 fSyncTotalIn;
 
 		inline void UpdateStreamPosition();
+		/// called before Size bytes are written at fStreamPos
+		virtual void BeforeWrite(SIZE64 Size);
+		/// write the end mark of LZ4 and LZMA2 blocks after the synchronized
+		/// data, since a decoder may keep decompressed data in memory which are
+		/// lost if there is no more input; the coming data will overwrite it
+		void WriteSyncEnd();
 	};
 
 
@@ -516,6 +528,10 @@ namespace CoreArray
 		/// finalize a compressed block
 		void DoneWriteBlock();
 
+		/// save the index of all finalized blocks, so that they can be read
+		/// even if DoneWriteStream() is never called
+		void SaveIndex();
+
 	protected:
 		/// the version number, 0x11 by default
 		C_UInt8 fVersion;
@@ -533,6 +549,17 @@ namespace CoreArray
 		vector<C_UInt64> fBlockInfoList;
 		/// add indexing info to fBlockInfoList
 		inline void AddBlockInfo(C_UInt32 CmpLen, C_UInt32 RawLen);
+
+		/// the start position of the index saved by SaveIndex(), or ZERO
+		SIZE64 fSavedIndexStart;
+		/// the number of blocks in the saved index
+		C_Int32 fSavedBlockNum;
+		/// move the saved index to a later position, if it is in the way of
+		/// writing Size bytes
+		void KeepSavedIndex(SIZE64 Size);
+		/// write the index of the first Num blocks at Pos, and let the header
+		/// of the stream refer to it
+		void WriteIndex(SIZE64 Pos, C_Int32 Num);
 
 		/// write the magic number on Stream
 		virtual void WriteMagicNumber(CdStream &Stream) = 0;
@@ -575,6 +602,7 @@ namespace CoreArray
 		virtual SIZE64 Seek(SIZE64 Offset, TdSysSeekOrg Origin);
 		virtual void SetSize(SIZE64 NewSize);
 		virtual void Close();
+		virtual void SyncData();
 
 		ssize_t Pending();
     	COREARRAY_INLINE bool HaveClosed() const { return fHaveClosed; }
@@ -618,6 +646,7 @@ namespace CoreArray
 
 		virtual ssize_t Write(const void *Buffer, ssize_t Count);
 		virtual void Close();
+		virtual void SyncData();
 
 		/// Copy from a CdStream object
 		/** \param Source  a stream object
@@ -632,6 +661,8 @@ namespace CoreArray
 
 		/// write the magic number
 		virtual void WriteMagicNumber(CdStream &Stream);
+		/// not overwrite the saved index
+		virtual void BeforeWrite(SIZE64 Size);
 		/// finish and close a ZIP compressed block
 		void SyncFinishBlock();
 	};
@@ -715,6 +746,7 @@ namespace CoreArray
 		virtual SIZE64 Seek(SIZE64 Offset, TdSysSeekOrg Origin);
 		virtual void SetSize(SIZE64 NewSize);
 		void Close();
+		virtual void SyncData();
 		int Pending() { return 0; }
 
 		COREARRAY_INLINE TLZ4Chunk Chunk() const { return fChunk; }
@@ -772,6 +804,7 @@ namespace CoreArray
 		virtual SIZE64 Seek(SIZE64 Offset, TdSysSeekOrg Origin);
 		virtual void SetSize(SIZE64 NewSize);
 		virtual void Close();
+		virtual void SyncData();
 
 		/// Copy from a CdStream object
 		/** \param Source  a stream object
@@ -801,6 +834,10 @@ namespace CoreArray
 
 		/// write the magic number
 		virtual void WriteMagicNumber(CdStream &Stream);
+		/// not overwrite the saved index
+		virtual void BeforeWrite(SIZE64 Size);
+		/// finish and close a LZ4 compressed block
+		void SyncFinishBlock();
 		/// compressing
 		void Compressing(int bufsize);
 	};
@@ -893,6 +930,7 @@ namespace CoreArray
 		virtual SIZE64 Seek(SIZE64 Offset, TdSysSeekOrg Origin);
 		virtual void SetSize(SIZE64 NewSize);
 		virtual void Close();
+		virtual void SyncData();
 
 		ssize_t Pending();
     	COREARRAY_INLINE bool HaveClosed() const { return fHaveClosed; }
@@ -933,6 +971,7 @@ namespace CoreArray
 
 		virtual ssize_t Write(const void *Buffer, ssize_t Count);
 		virtual void Close();
+		virtual void SyncData();
 
 		/// Copy from a CdStream object
 		/** \param Source  a stream object
@@ -947,6 +986,8 @@ namespace CoreArray
 
 		/// write the magic number
 		virtual void WriteMagicNumber(CdStream &Stream);
+		/// not overwrite the saved index
+		virtual void BeforeWrite(SIZE64 Size);
 		/// finish and close a ZIP compressed block
 		void SyncFinishBlock();
 	};

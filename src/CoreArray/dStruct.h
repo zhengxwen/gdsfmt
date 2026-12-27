@@ -534,6 +534,11 @@ namespace CoreArray
 
 		/// synchronize data
 		virtual void Synchronize();
+		/// make the compressed data written so far readable from the file, even
+		/// if CloseWriter() is never called; call Synchronize() before it.
+		/// More data can be appended afterwards. It ends the current compressed
+		/// block, so the data may be compressed less if it is called often
+		void SyncWriter();
 		/// close the writing mode and sync the file
         virtual void CloseWriter();
 
@@ -584,6 +589,10 @@ namespace CoreArray
 		/// update a part of data, not all; fChanged -- update all
 		bool fNeedUpdate;
 
+		/// the number of elements in the compressed data saved by SyncWriter()
+		/// while writing, or -1; the node header describes these data only
+		C_Int64 fSyncCount;
+
 		/// get the size in byte corresponding to the count 'Num'
 		virtual SIZE64 AllocSize(C_Int64 Num);
 
@@ -604,6 +613,10 @@ namespace CoreArray
 
 		/// update info if needed
 		void UpdateInfo(CdBufStream *Sender);
+		/// get the lengths of dimensions stored in the node header
+		void _GetHeaderDim(C_Int32 DimLen[]) const;
+		/// update the lengths of dimensions in the node header
+		void _UpdateHeaderDim();
 		/// update info with extended proc, called in UpdateInfo
 		virtual void UpdateInfoExt(CdBufStream *Sender);
 

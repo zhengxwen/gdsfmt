@@ -1005,6 +1005,7 @@ CdAllocArray::CdAllocArray(ssize_t vElmSize): CdAbstractArray()
 	vAllocStream = NULL;
 	vAlloc_Ptr = vCnt_Ptr = 0;
 	fNeedUpdate = false;
+	fSyncCount = -1;
 }
 
 CdAllocArray::~CdAllocArray()
@@ -1244,6 +1245,33 @@ void CdAllocArray::Synchronize()
 	}
 }
 
+void CdAllocArray::SyncWriter()
+{
+	CdBufStream *Buf = fAllocator.BufStream();
+	if (!fPipeInfo || !Buf || !fGDSStream || fGDSStream->ReadOnly()) return;
+	if (!fPipeInfo->WriteMode(*Buf)) return;
+
+	Buf->FlushWrite();
+	CdRecodeStream *Stream = dynamic_cast<CdRecodeStream*>(Buf->Stream());
+	if (!Stream) return;
+	Stream->SyncData();
+
+	C_Int64 n = fTotalCount;
+	// the last bits, which do not fill a byte, are not in the stream yet
+	if (fPipeInfo->Remainder().Size > 0)
+		n = Stream->TotalIn() * 8 / BitOf();
+	if (n != fSyncCount)
+	{
+		// the header is updated after the data
+		if (_GetStreamPipeInfo(Buf, false))
+			_UpdateStreamPipeInfo(*fGDSStream);
+		fSyncCount = n;
+		_UpdateHeaderDim();
+		UpdateInfoExt(NULL);
+		fNeedUpdate = false;
+	}
+}
+
 void CdAllocArray::CloseWriter()
 {
 	if (fAllocator.BufStream())
@@ -1255,6 +1283,7 @@ void CdAllocArray::CloseWriter()
 			if (fPipeInfo->WriteMode(*fAllocator.BufStream()))
 			{
             	fPipeInfo->ClosePipe(*fAllocator.BufStream());
+				fSyncCount = -1;
 				fNeedUpdate = true;
 				UpdateInfo(NULL);
 
@@ -1280,6 +1309,7 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 
 	if (fPipeInfo ? (!fPipeInfo->Equal(Mode)) : true)
 	{
+		fSyncCount = -1;
 		if ((fTotalCount>0) && (vAllocStream!=NULL) && (fGDSStream!=NULL))
 		{
 			Synchronize();
@@ -1711,11 +1741,7 @@ void CdAllocArray::Saving(CdWriter &Writer)
 	TArrayDim DBuf;
 	C_UInt16 D = fDimension.size();
 	Writer[VAR_DCNT] << D;
-
-	vector<TDimItem>::iterator it;
-	C_Int32 *p = &DBuf[0];
-	for (it=fDimension.begin(); it != fDimension.end(); it++)
-		*p++ = it->DimLen;
+	_GetHeaderDim(DBuf);
 	Writer[VAR_DIM].NewAutoArray(DBuf, D);
 	vCnt_Ptr = Writer.PropPosition(VAR_DIM);
 
@@ -1737,16 +1763,26 @@ void CdAllocArray::Saving(CdWriter &Writer)
 
 void CdAllocArray::GetPipeInfo()
 {
-	if (fAllocator.BufStream())
+	// the header keeps the sizes of the data saved by SyncWriter()
+	if (fAllocator.BufStream() && (fSyncCount < 0))
 	{
 		if (_GetStreamPipeInfo(fAllocator.BufStream(), false))
 			fNeedUpdate = true;
 	}
 }
 
+void CdAllocArray::_GetHeaderDim(C_Int32 DimLen[]) const
+{
+	GetDim(DimLen);
+	if ((fSyncCount >= 0) && (fDimension[0].DimElmCnt > 0))
+		DimLen[0] = fSyncCount / fDimension[0].DimElmCnt;
+}
+
 void CdAllocArray::UpdateInfo(CdBufStream *Sender)
 {
-	if (fNeedUpdate)
+	// after SyncWriter(), the header is not changed until it is called again or
+	// the writing ends; otherwise it would describe data not readable yet
+	if (fNeedUpdate && (fSyncCount < 0))
 	{
 		// update pipe information
 		if (fPipeInfo)
@@ -1755,17 +1791,7 @@ void CdAllocArray::UpdateInfo(CdBufStream *Sender)
 				_UpdateStreamPipeInfo(*fGDSStream);
         }
 		// update dimension
-		if (vCnt_Ptr != 0)
-		{
-			TArrayDim DBuf;
-			C_Int32 *p = &DBuf[0];
-			vector<TDimItem>::iterator it;
-			for (it=fDimension.begin(); it != fDimension.end(); it++)
-				*p++ = it->DimLen;
-			BYTE_LE<CdStream> W(fGDSStream);
-			W.SetPosition(vCnt_Ptr);
-			W.W(DBuf, fDimension.size());
-		}
+		_UpdateHeaderDim();
 		// call external function
 		UpdateInfoExt(Sender);
 
@@ -1776,6 +1802,18 @@ void CdAllocArray::UpdateInfo(CdBufStream *Sender)
 	//   fAllocator.BufStream()->OnFlush.Set(this, &CdAllocArray::UpdateInfo)
 	if (fAllocator.BufStream())
 		fAllocator.BufStream()->OnFlush.Clear();
+}
+
+void CdAllocArray::_UpdateHeaderDim()
+{
+	if (vCnt_Ptr != 0)
+	{
+		TArrayDim DBuf;
+		_GetHeaderDim(DBuf);
+		BYTE_LE<CdStream> W(fGDSStream);
+		W.SetPosition(vCnt_Ptr);
+		W.W(DBuf, fDimension.size());
+	}
 }
 
 void CdAllocArray::UpdateInfoExt(CdBufStream *Sender)
