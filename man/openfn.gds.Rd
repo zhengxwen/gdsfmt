@@ -30,6 +30,10 @@ openfn.gds(filename, readonly=TRUE, allow.duplicate=FALSE, allow.fork=FALSE,
     If the file is opened read-only, all data in the file are not allowed to
 be changed, including hierachical structure, variable names, data fields, etc.
 
+    \code{allow.error=TRUE} opens a damaged file as far as possible. With
+\code{readonly=FALSE}, the damaged block information is corrected in the file,
+so that new data can be written to it. Make a copy of the file before that.
+
     The file is closed automatically when the returned object is garbage
 collected, even if GDS nodes obtained from it (e.g., by
 \code{\link{index.gdsn}}) are still in use, and these nodes become invalid.

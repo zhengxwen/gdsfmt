@@ -3252,6 +3252,7 @@ CdBlockCollection::CdBlockCollection(const SIZE64 vCodeStart)
 	fCodeStart = vCodeStart;
 	fClassMgr = &dObjManager();
 	fReadOnly = false;
+	fNeedRepair = false;
 }
 
 CdBlockCollection::~CdBlockCollection()
@@ -3473,6 +3474,8 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 	if (fStream) throw ErrStream(ERR_INTERNAL_CALL);
 	(fStream=vStream)->AddRef();
 	fReadOnly = vReadOnly;
+	// true if any block information below is different from the file
+	fNeedRepair = false;
 	CdBlockStream::TBlockInfo *p = fUnuse;
 	fStream->SetPosition(fCodeStart);
 	fStreamSize = fStream->GetSize();
@@ -3510,6 +3513,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 				Log->Add(CdLogRecord::LOG_ERROR, ERR_SIZE_END, sz, pos);
 			pos = fStreamSize;
 			s = pos - fStream->Position();
+			fNeedRepair = true;
 		}
 		// check the next position
 		if (sNext >= fStreamSize)
@@ -3519,6 +3523,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 			else if (Log)
 				Log->Add(CdLogRecord::LOG_ERROR, ERR_NEXT, sNext.Get());
 			sNext = 0;
+			fNeedRepair = true;
 		}
 		// check if it is a head block
 		bool head = (sSize & GDS_STREAM_POS_MASK_HEAD_BIT) != 0;
@@ -3529,7 +3534,10 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 				throw ErrStream(ERR_SIZE2, sz, pos);
 			else if (Log)
 				Log->Add(CdLogRecord::LOG_ERROR, ERR_SIZE2, sz, pos);
-			s = L;
+			// no complete ID and stream size, so it is an unused block
+			head = false; L = 0;
+			sNext = 0;
+			fNeedRepair = true;
 		}
 		CdBlockStream::TBlockInfo *n = new CdBlockStream::TBlockInfo(head, s - L,
 			fStream->Position() + L, sNext);
@@ -3546,6 +3554,9 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 			throw ErrStream(ERR_GDS_END);
 		else if (Log)
 			Log->Add(ERR_GDS_END, CdLogRecord::LOG_ERROR);
+		// a new block should follow the last one
+		if (!vReadOnly) fStreamSize = pos;
+		fNeedRepair = true;
 	}
 
 	// reconstruct block lists
@@ -3598,6 +3609,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 						else if (Log)
 							Log->Add(CdLogRecord::LOG_ERROR, ERR_BLOCK, id, p->StreamNext);
 						p->StreamNext = 0;
+						fNeedRepair = true;
 					}
 				} else {
 					q = n; n = n->Next;
@@ -3612,6 +3624,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 				else if (Log)
 					Log->Add(CdLogRecord::LOG_ERROR, ERR_BLOCK, id, p->StreamNext);
 				p->StreamNext = 0;
+				fNeedRepair = true;
 			}
 			// a stream can not be larger than its blocks, and a damaged size
 			// should not be used to allocate memory
@@ -3624,6 +3637,7 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 						(long long)bs->fBlockCapacity);
 				}
 				bs->fBlockSize = bs->fBlockCapacity;
+				fNeedRepair = true;
 			}
 		} else
         	break;
@@ -3636,6 +3650,32 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 		for (p = fUnuse; p; p = p->Next) n++;
 		Log->Add(CdLogRecord::LOG_INFO, INFO_UNUSED, n);
 	}
+}
+
+void CdBlockCollection::RepairStream()
+{
+	if (fReadOnly) return;
+	vector<CdBlockStream*>::iterator it;
+	if (fNeedRepair)
+	{
+		// remove the incomplete block header at the end
+		if (fStream->GetSize() > fStreamSize) fStream->SetSize(fStreamSize);
+		// the used blocks
+		for (it=fBlockList.begin(); it != fBlockList.end(); it++)
+		{
+			for (CdBlockStream::TBlockInfo *p=(*it)->fList; p; p=p->Next)
+				p->SetSize2(*fStream, p->BlockSize, p->Next ? p->Next->AbsStart() : 0);
+			(*it)->fNeedSyncSize = true;
+			(*it)->SyncSizeInfo();
+		}
+		// the unused blocks
+		for (CdBlockStream::TBlockInfo *p=fUnuse; p; p=p->Next)
+			p->SetSize2(*fStream, p->BlockSize, 0);
+		fNeedRepair = false;
+	}
+	// the lost streams, so that no new stream gets their IDs
+	for (it=fBlockList.begin(); it != fBlockList.end(); it++)
+		(*it)->EnsureBlock();
 }
 
 void CdBlockCollection::WriteStream(CdStream *vStream)

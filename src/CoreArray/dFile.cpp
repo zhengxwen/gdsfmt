@@ -2745,6 +2745,20 @@ CdGDSFile::~CdGDSFile()
 	if (fLog) fLog->Release();
 }
 
+/// load all nodes, so that the IDs of all streams they use are known
+/** A lost stream is still used by its node, and the node would get the data of
+ *  a new stream with the same ID. **/
+static void _LoadAllNodes(CdGDSFolder &Folder)
+{
+	for (int i=0; i < Folder.NodeCount(); i++)
+	{
+		CdGDSObj *obj = NULL;
+		try { obj = Folder.ObjItem(i); } catch (exception &) { }
+		if (dynamic_cast<CdGDSFolder*>(obj))
+			_LoadAllNodes(*static_cast<CdGDSFolder*>(obj));
+	}
+}
+
 void CdGDSFile::LoadStream(CdStream *Stream, bool ReadOnly, bool AllowError)
 {
 	// Initialize
@@ -2799,6 +2813,13 @@ void CdGDSFile::LoadStream(CdStream *Stream, bool ReadOnly, bool AllowError)
 		Reader.EndStruct();
 	} else
 		throw ErrGDSFile(ERR_GDS_ENTRY, Entry.Get());
+
+	// a damaged file should be ready for writing
+	if (AllowError && !ReadOnly)
+	{
+		_LoadAllNodes(fRoot);
+		RepairStream();
+	}
 }
 
 void CdGDSFile::SaveStream(CdStream *Stream)

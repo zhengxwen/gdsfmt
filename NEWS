@@ -119,6 +119,11 @@ BUG FIXES
     o `openfn.gds(, allow.error=TRUE)` never returned on a file with zeros at
       the end (e.g., after a system crash)
 
+    o writing to a file cut off at the end, opened by `openfn.gds(,
+      readonly=FALSE, allow.error=TRUE)`, could make all nodes unreadable
+
+    o `openfn.gds(, allow.error=TRUE)` could fail on a file cut off at the end
+
     o reading a node with damaged compressed data might never return, or use a
       huge amount of memory
 
