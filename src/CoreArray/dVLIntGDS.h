@@ -76,7 +76,7 @@ namespace CoreArray
 		static const int trVal = COREARRAY_TR_VARIABLE_LEN_INTEGER;
 		static const unsigned BitOf = 64u;
 		static const bool IsPrimitive = false;
-		static const C_SVType SVType = svCustomInt;
+		static const C_SVType SVType = svCustomUInt;
 
 		static const char *StreamName() { return "dVL_UInt"; }
 		static const char *TraitName() { return StreamName()+1; }

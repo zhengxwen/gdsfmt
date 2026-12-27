@@ -163,6 +163,9 @@ BUG FIXES
       a node added by `addfile.gdsn()`; it could also make a compressed node
       unreadable if the compression method was invalid
 
+    o the C function `GDS_Array_GetSVType()` gave the type of signed integers
+      for a "vl_uint" node, instead of the type of unsigned integers
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------
