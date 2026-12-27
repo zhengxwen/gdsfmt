@@ -1309,26 +1309,29 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 
 	if (fPipeInfo ? (!fPipeInfo->Equal(Mode)) : true)
 	{
-		fSyncCount = -1;
+		// the current method is replaced after the data are converted, so the
+		// node is not changed if there is an error
+		CdPipeMgrItem *NewPipe = dStreamPipeMgr.Match(*this, Mode);
+		if ((NewPipe==NULL) && (strcmp(Mode, "")!=0))
+			throw ErrArray(ERR_PACKED_MODE, Mode);
+		unique_ptr<CdPipeMgrItem> NewPipeOwner(NewPipe);
+
 		if ((fTotalCount>0) && (vAllocStream!=NULL) && (fGDSStream!=NULL))
 		{
+			// finish writing the compressed data, otherwise not readable
+			if (fPipeInfo) CloseWriter();
 			Synchronize();
 			// Synchronize() may have nothing to update, but the data still in
 			// the buffer have to be written now: 'fAllocator' is replaced
 			// below, which would write them over the new data
 			if (fAllocator.BufStream()) fAllocator.BufStream()->FlushWrite();
 
-			if (fPipeInfo) delete fPipeInfo;
-			fPipeInfo = dStreamPipeMgr.Match(*this, Mode);
-			if ((fPipeInfo==NULL) && (strcmp(Mode, "")!=0))
-				throw ErrArray(ERR_PACKED_MODE, Mode);
-
 			{
 				// automatically release the temporary stream
 				CdTempStream *TmpStream = new CdTempStream;
 				TdAutoRef<CdBufStream> Output(new CdBufStream(TmpStream));
-				if (fPipeInfo)
-					fPipeInfo->PushWritePipe(*Output);
+				if (NewPipe)
+					NewPipe->PushWritePipe(*Output);
 
 				// Copy the data through the (de)compression pipe. Instead of a
 				// single CdAllocator::CopyTo() call, the copy is done chunk by
@@ -1413,10 +1416,10 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 				}
 
 				Output.get()->FlushWrite();
-				if (fPipeInfo)
+				if (NewPipe)
 				{
-					fPipeInfo->ClosePipe(*Output);
-					fPipeInfo->GetStreamInfo(Output.get());
+					NewPipe->ClosePipe(*Output);
+					NewPipe->GetStreamInfo(Output.get());
 				}
 
 				// copy
@@ -1424,6 +1427,9 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 				vAllocStream->SetSizeOnly(0);
 				vAllocStream->CopyFrom(*TmpStream, 0, -1);
 			}
+
+			if (fPipeInfo) delete fPipeInfo;
+			fPipeInfo = NewPipeOwner.release();
 
 			vAllocStream->SetPosition(0);
 			if (fPipeInfo)
@@ -1439,12 +1445,9 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 			// save, since PipeInfo has been changed.
 			SaveToBlockStream();
 		} else {
-			CdPipeMgrItem *NewPipe = dStreamPipeMgr.Match(*this, Mode);
-			if ((NewPipe==NULL) && (strcmp(Mode, "")!=0))
-				throw ErrArray(ERR_PACKED_MODE, Mode);
-
 			if (fPipeInfo || NewPipe)
 			{
+				fSyncCount = -1;
 				// no element is stored, but the stream may still hold the
 				// header of the previous method: start it afresh; the
 				// allocator is released while the previous pipe still
@@ -1457,7 +1460,7 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 					vAllocStream->SetPosition(0);
 				}
 				if (fPipeInfo) delete fPipeInfo;
-				fPipeInfo = NewPipe;
+				fPipeInfo = NewPipeOwner.release();
 				if (vAllocStream != NULL)
 				{
 					if (fPipeInfo)

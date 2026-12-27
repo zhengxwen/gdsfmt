@@ -159,6 +159,10 @@ BUG FIXES
     o a compressed node still in writing mode could not be read if R stopped
       unexpectedly, even if `sync.gds()` had been called
 
+    o `compression.gdsn()` lost the data of a node still in writing mode, or of
+      a node added by `addfile.gdsn()`; it could also make a compressed node
+      unreadable if the compression method was invalid
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------

@@ -23,6 +23,10 @@ compression.gdsn(node,
         See details}
 }
 \details{
+    If a compressed node is still in writing mode, the writing is finished
+first (see \code{\link{readmode.gdsn}}). The node is not changed if there is an
+error, e.g., an invalid compression method.
+
     Z compression algorithm (\url{http://www.zlib.net}) can be used to
 deflate the data stored in the GDS file. "ZIP" option is equivalent
 to "ZIP.def". "ZIP.fast", "ZIP.def" and "ZIP.max" correspond to

@@ -2451,33 +2451,34 @@ void CdGDSStreamContainer::SetPackedMode(const char *Mode)
 
 	if (fPipeInfo ? (!fPipeInfo->Equal(Mode)) : true)
 	{
+		// the current method is replaced after the data are converted, so the
+		// node is not changed if there is an error
+		CdPipeMgrItem *NewPipe = dStreamPipeMgr.Match(*this, Mode);
+		if ((NewPipe==NULL) && (strcmp(Mode, "")!=0))
+			throw ErrGDSStreamContainer(ERR_PACKED_MODE, Mode);
+		unique_ptr<CdPipeMgrItem> NewPipeOwner(NewPipe);
+
 		// the data, even if empty, are written again with the new method,
 		// which also writes its header and saves the node
 		if (vAllocStream && fGDSStream)
 		{
+			// finish writing the data, and then read them from the beginning
+			CloseWriter();
 			Synchronize();
-
-			// total size
-			SIZE64 TotalSize = GetSize();
-
-			if (fPipeInfo) delete fPipeInfo;
-			fPipeInfo = dStreamPipeMgr.Match(*this, Mode);
-			if ((fPipeInfo==NULL) && (strcmp(Mode, "")!=0))
-				throw ErrGDSStreamContainer(ERR_PACKED_MODE, Mode);
 
 			{
 				// automatically release the temporary stream
 				CdStream *TmpStream = new CdTempStream;
 				TdAutoRef<CdBufStream> Output(new CdBufStream(TmpStream));
-				if (fPipeInfo)
-					fPipeInfo->PushWritePipe(*Output);
+				if (NewPipe)
+					NewPipe->PushWritePipe(*Output);
 
-				CopyTo(*Output, TotalSize);
+				CopyTo(*Output);
 				Output.get()->FlushWrite();
-				if (fPipeInfo)
+				if (NewPipe)
 				{
-					fPipeInfo->ClosePipe(*Output);
-					fPipeInfo->GetStreamInfo(Output.get());
+					NewPipe->ClosePipe(*Output);
+					NewPipe->GetStreamInfo(Output.get());
 				}
 
 				// copy
@@ -2485,6 +2486,9 @@ void CdGDSStreamContainer::SetPackedMode(const char *Mode)
 				vAllocStream->SetSizeOnly(0);
 				vAllocStream->CopyFrom(*TmpStream, 0, -1);
 			}
+
+			if (fPipeInfo) delete fPipeInfo;
+			fPipeInfo = NewPipeOwner.release();
 
 			vAllocStream->SetPosition(0);
 			if (fBufStream)
@@ -2497,11 +2501,8 @@ void CdGDSStreamContainer::SetPackedMode(const char *Mode)
 			// save, since PipeInfo has been changed.
 			SaveToBlockStream();
 		} else {
-			if (fPipeInfo)
-				delete fPipeInfo;
-			fPipeInfo = dStreamPipeMgr.Match(*this, Mode);
-			if ((fPipeInfo==NULL) && (strcmp(Mode, "")!=0))
-				throw ErrGDSStreamContainer(ERR_PACKED_MODE, Mode);
+			if (fPipeInfo) delete fPipeInfo;
+			fPipeInfo = NewPipeOwner.release();
 		}
 	}
 }

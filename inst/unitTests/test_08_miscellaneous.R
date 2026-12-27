@@ -611,3 +611,77 @@ test.stale_file_object <- function()
 		closefn.gds(f2)
 	}
 }
+
+
+test.compression.keep_data <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n>>>> test.compression.keep_data <<<<\n")
+
+	on.exit({
+		try(closefn.gds(f), silent=TRUE)
+		unlink(c("test.gds", "test.bin", "test2.bin"), force=TRUE)
+	})
+	set.seed(1000)
+
+	val <- list(
+		int32 = sample.int(1e6, 20001L, replace=TRUE),
+		bit2 = sample(0:3, 20001L, replace=TRUE),
+		string = as.character(sample.int(1e6, 20001L, replace=TRUE)),
+		sp.int32 = sample(c(0L, 0L, 0L, 1:100), 20001L, replace=TRUE),
+		rle.int32 = rep(sample.int(100, 20001L, replace=TRUE), length.out=20001L, each=3))
+	raw <- as.raw(sample.int(256, 20001L, replace=TRUE) - 1L)
+	writeBin(raw, "test.bin")
+	getraw <- function(n)
+	{
+		getfile.gdsn(n, "test2.bin")
+		readBin("test2.bin", "raw", 1e6)
+	}
+
+	f <- createfn.gds("test.gds")
+	for (cp in c("ZIP", "ZIP_RA", "LZ4", "LZ4_RA", "LZMA_RA"))
+	{
+		for (st in names(val))
+		{
+			v <- val[[st]]
+			# still in writing mode
+			for (cp2 in c("", "ZIP_RA:16K"))
+			{
+				n <- add.gdsn(f, paste(cp, st, "writing", cp2), v, storage=st,
+					compress=cp, closezip=FALSE)
+				compression.gdsn(n, cp2)
+				checkEquals(v, read.gdsn(n, .sparse=FALSE), paste(cp, st, "->", cp2))
+			}
+			# an invalid method, and then the node is saved by adding an attribute
+			for (closezip in c(TRUE, FALSE))
+			{
+				n <- add.gdsn(f, paste(cp, st, "invalid", closezip), v, storage=st,
+					compress=cp, closezip=closezip)
+				checkException(compression.gdsn(n, "INVALID"),
+					"invalid compression method", silent=TRUE)
+				put.attr.gdsn(n, "attr", 1L)
+			}
+		}
+
+		# a file
+		n <- addfile.gdsn(f, paste(cp, "file"), "test.bin", compress="")
+		compression.gdsn(n, cp)
+		checkIdentical(raw, getraw(n), paste("file ->", cp))
+		checkException(compression.gdsn(n, "INVALID"), silent=TRUE)
+		compression.gdsn(n, "LZ4_RA:16K")
+		checkIdentical(raw, getraw(n), paste("file", cp, "-> LZ4_RA"))
+	}
+	closefn.gds(f)
+
+	f <- openfn.gds("test.gds")
+	for (nm in ls.gdsn(f))
+	{
+		n <- index.gdsn(f, nm)
+		if (grepl("file", nm))
+			checkIdentical(raw, getraw(n), paste("reopen", nm))
+		else
+			checkEquals(val[[strsplit(nm, " ")[[1L]][2L]]],
+				read.gdsn(n, .sparse=FALSE), paste("reopen", nm))
+	}
+	closefn.gds(f)
+}
