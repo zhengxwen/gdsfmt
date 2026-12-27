@@ -57,9 +57,29 @@ namespace gdsfmt
 		sizeof(int) + sizeof(PdGDSObj) <= GDSFMT_NUM_BYTE_FOR_GDSOBJ,
 		"GDSFMT_NUM_BYTE_FOR_GDSOBJ is too small for int + PdGDSObj");
 
+	/// the offset of the file serial number in the bytes of a root object
+	#define GDSFMT_OFFSET_FILE_SERIAL    (sizeof(int) + sizeof(PdGDSObj))
+	static_assert(
+		GDSFMT_OFFSET_FILE_SERIAL + sizeof(C_Int64) <= GDSFMT_NUM_BYTE_FOR_GDSOBJ,
+		"GDSFMT_NUM_BYTE_FOR_GDSOBJ is too small for a serial number");
+
 
 	/// a list of GDS files in the gdsfmt package
 	COREARRAY_DLL_LOCAL PdGDSFile PKG_GDS_Files[GDSFMT_MAX_NUM_GDS_FILES];
+
+	/// the serial numbers of the files in 'PKG_GDS_Files': a file opened later
+	/// can get the slot and the address of a closed file, and only the serial
+	/// number tells which of them an R object was made for
+	COREARRAY_DLL_LOCAL C_Int64 PKG_GDS_FileSerial[GDSFMT_MAX_NUM_GDS_FILES];
+	/// the last serial number given to a file
+	COREARRAY_DLL_LOCAL C_Int64 PKG_GDS_LastSerial = 0;
+
+	/// put a file in the slot 'idx' of 'PKG_GDS_Files'
+	COREARRAY_DLL_LOCAL void SetFileSlot(int idx, PdGDSFile file)
+	{
+		PKG_GDS_Files[idx] = file;
+		PKG_GDS_FileSerial[idx] = ++PKG_GDS_LastSerial;
+	}
 
 	/// get the index in 'PKG_GDS_Files' for NULL
 	COREARRAY_DLL_LOCAL int GetEmptyFileIndex(bool throw_error=true)
@@ -89,6 +109,13 @@ namespace gdsfmt
 		if (throw_error)
 			throw ErrGDSFmt("The GDS file is closed or uninitialized.");
 		return -1;
+	}
+
+	/// get the serial number of an open file, or 0 if it is not in the list
+	COREARRAY_DLL_LOCAL C_Int64 GetFileSerial(PdGDSFile file)
+	{
+		int i = file ? GetFileIndex(file, false) : -1;
+		return (i >= 0) ? PKG_GDS_FileSerial[i] : 0;
 	}
 
 
@@ -196,6 +223,18 @@ static bool gds_verbose()
 	return v == TRUE;
 }
 
+/// return false if the external pointer was made for an earlier file, which
+/// had the same slot and the same address as 'file'
+static bool gdsptr_is_current(SEXP ptr_obj, PdGDSFile file)
+{
+	SEXP tag = R_ExternalPtrTag(ptr_obj);
+	if (TYPEOF(tag) != INTSXP || XLENGTH(tag) != 2)
+		return true;  // no serial number
+	C_Int64 serial;
+	memcpy(&serial, INTEGER(tag), sizeof(serial));
+	return serial == GetFileSerial(file);
+}
+
 static void gdsfile_free(SEXP ptr_obj)
 {
 	// pointer
@@ -211,8 +250,9 @@ static void gdsfile_free(SEXP ptr_obj)
 	{
 		void *save_ptr = PKG_GDS_Files[i];
 		if (save_ptr != ptr) return;
-		// verbose
 		CdGDSFile *file = (CdGDSFile*)ptr;
+		if (!gdsptr_is_current(ptr_obj, file)) return;
+		// verbose
 		if (gds_verbose())
 		{
 			UTF8String fn = file->FileName();
@@ -233,13 +273,15 @@ static void gdsfile_free(SEXP ptr_obj)
 
 COREARRAY_DLL_LOCAL SEXP new_gdsptr_obj(CdGDSFile *file, SEXP id, bool do_free)
 {
-	SEXP rv = R_MakeExternalPtr(file, R_NilValue, id);
+	// the tag keeps the serial number of the file, a 64-bit integer stored in
+	// two 32-bit integers since R has no 64-bit integer type
+	C_Int64 serial = GetFileSerial(file);
+	SEXP tag = PROTECT(NEW_INTEGER(2));
+	memcpy(INTEGER(tag), &serial, sizeof(serial));
+	SEXP rv = PROTECT(R_MakeExternalPtr(file, tag, id));
 	if (do_free)
-	{
-		PROTECT(rv);
 		R_RegisterCFinalizerEx(rv, gdsfile_free, (Rboolean)FALSE);
-		UNPROTECT(1);
-	}
+	UNPROTECT(2);
 	return rv;
 }
 
@@ -310,6 +352,11 @@ COREARRAY_INLINE static PdGDSObj CheckSEXPObject(SEXP Obj, bool Full)
 			throw ErrGDSFmt(ERR_GDS_OBJ);
 		if (GDSFMT_GDSObj_List[idx] != rv)
 			throw ErrGDSFmt(ERR_GDS_OBJ2);
+		// the root of an earlier file, zero if it is not a root
+		C_Int64 serial;
+		memcpy(&serial, p+GDSFMT_OFFSET_FILE_SERIAL, sizeof(serial));
+		if (serial != 0 && serial != GetFileSerial(rv->GDSFile()))
+			throw ErrGDSFmt(ERR_GDS_OBJ2);
 	}
 
 	return rv;
@@ -349,7 +396,8 @@ COREARRAY_DLL_EXPORT PdGDSFile GDS_R_SEXP2File(SEXP File)
 			throw ErrGDSFmt("Invalid 'ptr' in the GDS object.");
 		// else
 		//	throw ErrGDSFmt("The GDS object is uninitialized.");
-	}
+	} else if (!gdsptr_is_current(gds_ptr, file))
+		throw ErrGDSFmt("The GDS file is closed or uninitialized.");
 
 	return file;
 }
@@ -431,6 +479,14 @@ COREARRAY_DLL_EXPORT SEXP GDS_R_Obj2SEXP(PdGDSObj Obj)
 		memset(p, 0, GDSFMT_NUM_BYTE_FOR_GDSOBJ);
 		memcpy(p            , &idx, sizeof(int));
 		memcpy(p+sizeof(int), &Obj, sizeof(PdGDSObj));
+		// the root is used in place of the file (e.g., ls.gdsn), so it keeps
+		// the serial number of the file too
+		PdGDSFile file = Obj->GDSFile();
+		if (file && (Obj == &file->Root()))
+		{
+			C_Int64 serial = GetFileSerial(file);
+			memcpy(p+GDSFMT_OFFSET_FILE_SERIAL, &serial, sizeof(serial));
+		}
 		UNPROTECT(1);
 	}
 	return rv;
@@ -1172,7 +1228,7 @@ COREARRAY_DLL_EXPORT PdGDSFile GDS_File_Create(const char *FileName)
 	try {
 		file = new CdGDSFile;
 		file->SaveAsFile(FileName);
-		PKG_GDS_Files[gds_idx] = file;
+		SetFileSlot(gds_idx, file);
 	}
 	catch (std::exception &E) {
 		if (file) delete file;
@@ -1207,7 +1263,7 @@ COREARRAY_DLL_EXPORT PdGDSFile GDS_File_Open(const char *FileName,
 		else
 			file->LoadFileFork(FileName, ReadOnly, AllowError);
 
-		PKG_GDS_Files[gds_idx] = file;
+		SetFileSlot(gds_idx, file);
 	}
 	catch (std::exception &E) {
 		string Msg = E.what();
@@ -1268,7 +1324,7 @@ COREARRAY_DLL_EXPORT PdGDSFile GDS_File_Open_Callback(
 			read_fn, write_fn, seek_fn, getsize_fn, setsize_fn,
 			close_fn, user_data));
 		file->LoadStream(stream.get(), ReadOnly, AllowError);
-		PKG_GDS_Files[gds_idx] = file;
+		SetFileSlot(gds_idx, file);
 	}
 	catch (std::exception &E) {
 		string Msg = E.what();

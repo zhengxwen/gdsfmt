@@ -579,3 +579,35 @@ test.virtual_folder.self_link <- function()
 		silent=TRUE)
 	closefn.gds(f)
 }
+
+
+test.stale_file_object <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n>>>> test.stale_file_object <<<<\n")
+
+	on.exit({
+		showfile.gds(closeall=TRUE, verbose=FALSE)
+		unlink(c("test.gds", "test2.gds"), force=TRUE)
+	})
+
+	# the second file often gets the memory address of the first one
+	for (i in 1:5)
+	{
+		f <- createfn.gds("test.gds")
+		showfile.gds(closeall=TRUE, verbose=FALSE)
+		f2 <- createfn.gds("test2.gds")
+		n2 <- add.gdsn(f2, "x", 1:10)
+
+		# the object of the closed file is not taken for the second file
+		checkException(ls.gdsn(f), "list a closed file", silent=TRUE)
+		checkException(add.gdsn(f, "y", 1), "write to a closed file", silent=TRUE)
+		checkException(sync.gds(f), "synchronize a closed file", silent=TRUE)
+		checkException(closefn.gds(f), "close a closed file", silent=TRUE)
+		rm(f)
+		gc()
+		checkIdentical(1:10, read.gdsn(n2), "the second file is still open")
+		checkIdentical("x", ls.gdsn(f2), "the second file is not changed")
+		closefn.gds(f2)
+	}
+}
