@@ -166,6 +166,9 @@ BUG FIXES
     o the C function `GDS_Array_GetSVType()` gave the type of signed integers
       for a "vl_uint" node, instead of the type of unsigned integers
 
+    o random access to a sparse node was slow if the file had been closed and
+      reopened between many small appends
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------

@@ -101,7 +101,9 @@ void CdSpExStruct::SpLoad(CdReader &Reader, CdBlockStream *GDSStream,
 		Reader[VAR_INDEX] >> fIndexingID;
 		fIndexingStream = GDSStream->Collection()[fIndexingID];
 		fNumIndex = fIndexingStream->GetSize() / (sizeof(SIZE64) + GDS_POS_SIZE);
-		fNumRecord = 0;
+		// go on from the last checkpoint, or none is placed if a few records
+		// are appended each time the file is opened
+		fNumRecord = -1;
 		fArrayIndex.clear();
 		// get the total size
 		fTotalStreamSize = 0;
@@ -282,6 +284,21 @@ void CdSpExStruct::SpTruncate(C_Int64 Num, CdAllocator &Allocator,
 			fNumIndex = n;
 		}
 	}
+	// the last checkpoint may be another one
+	fNumRecord = -1;
+}
+
+C_Int64 CdSpExStruct::SpMaxNumRecord(SIZE64 Pos, int MinSize)
+{
+	TdGDSPos p = 0;
+	if (fIndexingStream && (fNumIndex > 0))
+	{
+		const int SIZE = sizeof(SIZE64) + GDS_POS_SIZE;
+		fIndexingStream->SetPosition((fNumIndex - 1)*SIZE + sizeof(C_Int64));
+		BYTE_LE<CdStream>(fIndexingStream) >> p;
+	}
+	const SIZE64 n = Pos - SIZE64(p);
+	return (n > 0) ? n / MinSize : 0;
 }
 
 void CdSpExStruct::LoadArrayIndex()

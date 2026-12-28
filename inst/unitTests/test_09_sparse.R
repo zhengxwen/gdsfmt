@@ -12,6 +12,45 @@ source(system.file("unitTests", "include.r", package="gdsfmt"))
 # test functions
 #
 
+# a checkpoint for random access is kept at least every 65536 records, also if
+# they are appended little by little and the file is reopened each time
+test.sparse.index <- function()
+{
+	on.exit({
+		showfile.gds(closeall=TRUE, verbose=FALSE)
+		unlink("tmp.gds", force=TRUE)
+	})
+
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n\n>>>> test.sparse.index <<<<\n")
+
+	x <- rep(1:10, length.out=20000L)    # 20000 records
+	for (s in c("sp.int32", "dSparseInt32", "dSparseReal64"))
+	{
+		f <- createfn.gds("tmp.gds")
+		add.gdsn(f, "x", storage=s)
+		for (k in 1:14)
+		{
+			closefn.gds(f)
+			f <- openfn.gds("tmp.gds", readonly=FALSE)
+			n <- index.gdsn(f, "x")
+			append.gdsn(n, x)
+		}
+		sync.gds(f)
+		# a checkpoint takes 14 bytes
+		checkTrue(diagnosis.gds(n)$index$total_size >= 14*(280000 %/% 65536),
+			paste(s, "the number of checkpoints"))
+		checkEquals(read.gdsn(n, .sparse=FALSE), rep(x, 14L), paste(s, "all"))
+		for (i in c(270001L, 65530L, 131070L, 5L))
+		{
+			checkEquals(read.gdsn(n, start=i, count=9L, .sparse=FALSE),
+				rep(x, 14L)[i+0:8], paste(s, "random access", i))
+		}
+		closefn.gds(f)
+	}
+}
+
+
 test.sparse.array <- function()
 {
 	on.exit({

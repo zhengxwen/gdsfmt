@@ -356,8 +356,8 @@ namespace CoreArray
 		SIZE64 fTotalStreamSize;    ///< the total stream size
 		SIZE64 fCurStreamPosition;  ///< the current stream position
 		C_Int64 fCurIndex;   ///< the current array index
-		C_Int64 fNumRecord;  ///< the number of records written since loading,
-			///< pacing the checkpoints; it is not stored in the file
+		C_Int64 fNumRecord;  ///< the number of records since the last checkpoint,
+			///< or -1 if it is unknown; it is not stored in the file
 		C_Int64 fNumIndex;   ///< the number of checkpoints in fIndexingStream
 		vector<C_Int64> fArrayIndex;  ///< array indices in fIndexingStream
 		C_Int64 fNumZero;    ///< the number of remaining zeros
@@ -385,6 +385,24 @@ namespace CoreArray
 		void SpSetPos(C_Int64 idx, CdAllocator &Allocator, C_Int64 TotalCount);
 		/// append a checkpoint naming element Index at byte offset Pos
 		void SpStoreIndex(C_Int64 Index, SIZE64 Pos);
+		/// count a record written, keeping a checkpoint every 65536 records
+		/** \param Index    the first element after the record
+		 *  \param Pos      the byte offset after the record
+		 *  \param MinSize  the smallest size of a record in bytes
+		**/
+		COREARRAY_INLINE void SpCountRecord(C_Int64 Index, SIZE64 Pos,
+			int MinSize)
+		{
+			if (fNumRecord >= 0)
+				fNumRecord ++;
+			else
+				fNumRecord = SpMaxNumRecord(Pos, MinSize);
+			if (fNumRecord >= 65536)
+			{
+				SpStoreIndex(Index, Pos);
+				fNumRecord = 0;
+			}
+		}
 		/// keep the first Num of TotalCount elements, Num < TotalCount
 		void SpTruncate(C_Int64 Num, CdAllocator &Allocator,
 			C_Int64 TotalCount);
@@ -392,6 +410,8 @@ namespace CoreArray
 	private:
 		/// load array indices for random access
 		inline void LoadArrayIndex();
+		/// the largest possible number of records from the last checkpoint to Pos
+		C_Int64 SpMaxNumRecord(SIZE64 Pos, int MinSize);
 	};
 
 
@@ -678,13 +698,10 @@ namespace CoreArray
 				} else {
 					pos += sz; idx += nzero;
 				}
-				fNumRecord ++;
-				if ((fNumRecord & 0xFFFF) == 0) // every 65536
-				{
-					// a checkpoint names the first element of the record that
-					// follows it, and where that record starts
-					SpStoreIndex(this->fTotalCount + (idx - Start), pos + Delta);
-				}
+				// a checkpoint names the first element of the record that
+				// follows it, and where that record starts
+				this->SpCountRecord(this->fTotalCount + (idx - Start),
+					pos + Delta, sizeof(C_UInt16));
 			}
 		}
 
@@ -905,9 +922,7 @@ namespace CoreArray
 
 		inline static void append_index(C_Int64 I, CdSpArray<SP_TYPE> *IT)
 		{
-			IT->fNumRecord ++;
-			if ((IT->fNumRecord & 0xFFFF) == 0) // every 65536
-				IT->SpStoreIndex(I, IT->fTotalStreamSize);
+			IT->SpCountRecord(I, IT->fTotalStreamSize, sizeof(C_UInt16));
 		}
 
 		/// write an array to CdAllocator
