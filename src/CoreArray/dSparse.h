@@ -603,6 +603,7 @@ namespace CoreArray
 		{
 			CdArray<SP_TYPE>::Loading(Reader, Version);
 			SpLoad(Reader, this->fGDSStream, this->fPipeInfo, this->fAllocator);
+			this->_InitTail();
 		}
 
 		/// saving function for serialization
@@ -615,7 +616,16 @@ namespace CoreArray
 		/// set stream position to the corresponding array index
 		inline void SetStreamPos(C_Int64 idx)
 		{
-			SpSetPos(idx, this->fAllocator, this->fTotalCount);
+			// the end of the last element is not the end of the stream if there
+			// is a tail
+			SpSetPos(idx, this->fAllocator,
+				this->fTotalCount + (this->fHasTail ? 1 : 0));
+		}
+
+		/// set the size of the data and the checkpoints to the end of the last element
+		virtual void TrimTail()
+		{
+			SpTruncate(this->fTotalCount, this->fAllocator, this->fTotalCount + 1);
 		}
 
 		/// move the encoded records of Src[Start, Start+Count) to the tail

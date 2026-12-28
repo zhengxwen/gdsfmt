@@ -593,6 +593,15 @@ namespace CoreArray
 		/// while writing, or -1; the node header describes these data only
 		C_Int64 fSyncCount;
 
+		/// true if the data stream may hold elements after the last one
+		/** The dimension counts complete columns only, so the elements of an
+		 *  incomplete last column remain in the stream when the array is
+		 *  loaded again. It is used by the arrays whose elements take different
+		 *  numbers of bytes, where the end of the last element is not known
+		 *  without reading, and always false for the others.
+		**/
+		bool fHasTail;
+
 		/// get the size in byte corresponding to the count 'Num'
 		virtual SIZE64 AllocSize(C_Int64 Num);
 
@@ -630,14 +639,27 @@ namespace CoreArray
 		void _CheckRect(const C_Int32 *Start, const C_Int32 *Length);
 		/// check the validity when ::SetDLen is called
 		void _CheckSetDLen(int I, C_Int32 Value);
-		/// check the length of the growing dimension before Cnt elements are
-		/// appended; if it is too large, throw an error with nothing written
-		COREARRAY_INLINE void _CheckAppend(C_Int64 Cnt) const
+		/// called before Cnt elements are appended
+		/** Check the length of the growing dimension: if it is too large, throw
+		 *  an error with nothing written. Then remove the incomplete column
+		 *  found in a loaded data stream, if any. **/
+		COREARRAY_INLINE void _CheckAppend(C_Int64 Cnt)
 		{
 			// quick, since the length is never greater than the total count
 			if (fTotalCount + Cnt > TdTraits<C_Int32>::Max())
 				_CheckAppendLen(Cnt);
+			if (fHasTail) _RemoveTail();
 		}
+		/// set fHasTail after loading
+		COREARRAY_INLINE void _InitTail()
+		{
+			fHasTail = fGDSStream && (fDimension.front().DimElmCnt > 1);
+		}
+		/// remove the elements after the last one from the data stream
+		void _RemoveTail();
+		/// set the size of the data and the checkpoints to the end of the last
+		/// element, called when fHasTail is true
+		virtual void TrimTail() { }
 		/// SetDLen() of a container whose elements take different numbers of
 		/// bytes: only the first dimension can change once there is data
 		void _SetDLenVarLen(int I, C_Int32 Value);

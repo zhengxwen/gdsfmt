@@ -572,6 +572,7 @@ namespace CoreArray
 			fRecKind = rkLiteral;
 			fRecPos = fRecData = fRecEnd = fSubPos = 0;
 			fRecV0 = fRecD = TValue();
+			fMaxTail = 0;
 		}
 		/// destructor
 		virtual ~CdRLEArray()
@@ -704,6 +705,10 @@ namespace CoreArray
 		C_Int64 fSubIdx;   ///< a string literal: element fRecIdx+fSubIdx ...
 		SIZE64 fSubPos;    ///< ... starts at this byte offset
 
+		/// the largest number of elements the records may hold after the last
+		/// one, if fHasTail is true
+		C_Int64 fMaxTail;
+
 
 		/// get the size in byte corresponding to the count 'Num'
 		/** Only the size of all records is meaningful: shrinking the array
@@ -744,6 +749,22 @@ namespace CoreArray
 			fLit.clear();
 			fRunLen = 0;
 			fRecLen = 0;
+			this->_InitTail();
+			fMaxTail = this->fHasTail ? this->fDimension.front().DimElmCnt-1 : 0;
+		}
+
+		/// remove the elements after the last one
+		virtual void TrimTail()
+		{
+			if (fStreamCount > 0)
+			{
+				Seek(fStreamCount - 1);
+				CutAt(fRecLen);
+			} else {
+				CkTruncate(0);
+				fTotalStreamSize = 0;
+			}
+			fMaxTail = 0;
 		}
 
 		/// saving function for serialization
@@ -1079,7 +1100,9 @@ namespace CoreArray
 			TKind kind;
 			C_Int64 L;
 			const SIZE64 data = Pos + GetHeader(this->fAllocator, kind, L);
-			if (L > fStreamCount - Idx) ThrowCorrupt();
+			// the last record may go on in an incomplete column
+			const C_Int64 n = min(L, fStreamCount - Idx);
+			if (L - n > fMaxTail) ThrowCorrupt();
 			switch (kind)
 			{
 			case rkLiteral:
@@ -1096,7 +1119,7 @@ namespace CoreArray
 			}
 			if (fRecEnd > fTotalStreamSize) ThrowCorrupt();
 			fRecIdx = Idx; fRecPos = Pos; fRecKind = kind;
-			fRecData = data; fRecLen = L;
+			fRecData = data; fRecLen = n;
 		}
 
 		/// a string literal: move the sub-cursor to element fRecIdx + Off
@@ -1313,6 +1336,11 @@ namespace CoreArray
 					if (End < SrcN)
 					{
 						Src.Seek(End);
+						b2 = Src.fRecIdx; P2 = Src.fRecPos;
+					} else if (Src.fMaxTail > 0)
+					{
+						// the last record may be longer than it should be
+						Src.Seek(SrcN - 1);
 						b2 = Src.fRecIdx; P2 = Src.fRecPos;
 					}
 					if (b2 > idx)

@@ -83,6 +83,12 @@ BUG FIXES
       `setdim.gdsn()` or `write.gdsn()`) could damage its data; as above,
       `setdim.gdsn(, permute=TRUE)` can only change the last dimension
 
+    o if the last column of a sparse, run-length encoded, "vl_int", "vl_uint"
+      or variable-length string node was incomplete when the file was closed,
+      appending more data or copying the node after reopening the file could
+      damage the data; the incomplete column is now removed, as in the nodes of
+      the other storage types
+
     o the C function `GDS_Parallel_RunThreads()` ignored the errors in the
       threads it created, and returned without waiting for them if the calling
       thread had an error or a thread could not be created, although they were

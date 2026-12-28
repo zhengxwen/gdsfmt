@@ -245,6 +245,7 @@ void CdVL_Int::Loading(CdReader &Reader, TdVersion Version)
 				fTotalStreamSize = fAllocator.BufStream()->GetSize();
 		}
 	}
+	_InitTail();
 }
 
 void CdVL_Int::Saving(CdWriter &Writer)
@@ -258,6 +259,13 @@ void CdVL_Int::Saving(CdWriter &Writer)
 		fIndexingID = fPersistIndex.Stream()->ID();
 		Writer[CdVarLenIndex::VarName()] << fIndexingID;
 	}
+}
+
+void CdVL_Int::TrimTail()
+{
+	SetStreamPos(fTotalCount);
+	fTotalStreamSize = fCurStreamPosition;
+	fPersistIndex.Truncate(fTotalCount);
 }
 
 SIZE64 CdVL_Int::AllocSize(C_Int64 Num)
@@ -304,7 +312,7 @@ void CdVL_Int::SetStreamPos(C_Int64 idx)
 		fAllocator.SetPosition(fCurStreamPosition);
 		return;
 	} else {
-		if (idx == fTotalCount)
+		if ((idx == fTotalCount) && !fHasTail)
 		{
 			fCurIndex = fTotalCount;
 			fCurStreamPosition = fTotalStreamSize;
@@ -492,6 +500,7 @@ void CdVL_UInt::Loading(CdReader &Reader, TdVersion Version)
 				fTotalStreamSize = fAllocator.BufStream()->GetSize();
 		}
 	}
+	_InitTail();
 }
 
 void CdVL_UInt::Saving(CdWriter &Writer)
@@ -505,6 +514,13 @@ void CdVL_UInt::Saving(CdWriter &Writer)
 		fIndexingID = fPersistIndex.Stream()->ID();
 		Writer[CdVarLenIndex::VarName()] << fIndexingID;
 	}
+}
+
+void CdVL_UInt::TrimTail()
+{
+	SetStreamPos(fTotalCount);
+	fTotalStreamSize = fCurStreamPosition;
+	fPersistIndex.Truncate(fTotalCount);
 }
 
 SIZE64 CdVL_UInt::AllocSize(C_Int64 Num)
@@ -551,7 +567,7 @@ void CdVL_UInt::SetStreamPos(C_Int64 idx)
 		fAllocator.SetPosition(fCurStreamPosition);
 		return;
 	} else {
-		if (idx == fTotalCount)
+		if ((idx == fTotalCount) && !fHasTail)
 		{
 			fCurIndex = fTotalCount;
 			fCurStreamPosition = fTotalStreamSize;

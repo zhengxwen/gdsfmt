@@ -1006,6 +1006,7 @@ CdAllocArray::CdAllocArray(ssize_t vElmSize): CdAbstractArray()
 	vAlloc_Ptr = vCnt_Ptr = 0;
 	fNeedUpdate = false;
 	fSyncCount = -1;
+	fHasTail = false;
 }
 
 CdAllocArray::~CdAllocArray()
@@ -1069,6 +1070,7 @@ void CdAllocArray::ResetDim(const C_Int32 DimLen[], int DCnt)
 
 	if (TotCnt > fTotalCount)
 	{
+		if (fHasTail) _RemoveTail();
 		CdIterator I = IterEnd();
 		fAllocator.SetSize(AllocSize(TotCnt));
 		IterInit(I, TotCnt - fTotalCount);
@@ -1078,6 +1080,7 @@ void CdAllocArray::ResetDim(const C_Int32 DimLen[], int DCnt)
 		IterOffset(I, TotCnt);
 		IterDone(I, fTotalCount - TotCnt);
 		fAllocator.SetSize(AllocSize(TotCnt));
+		fHasTail = false;
 	}
 	fTotalCount = TotCnt;
 
@@ -1448,6 +1451,7 @@ void CdAllocArray::SetPackedMode(const char *Mode)
 			if (fPipeInfo || NewPipe)
 			{
 				fSyncCount = -1;
+				if (fHasTail) { TrimTail(); fHasTail = false; }
 				// no element is stored, but the stream may still hold the
 				// header of the previous method: start it afresh; the
 				// allocator is released while the previous pipe still
@@ -1661,6 +1665,16 @@ void CdAllocArray::_CheckAppendLen(C_Int64 Cnt) const
 	const SIZE64 n = fDimension.front().DimElmCnt;
 	if ((n > 0) && ((fTotalCount + Cnt) / n > MaxLen))
 		throw ErrArray(ERR_APPEND_LEN, (int)MaxLen);
+}
+
+void CdAllocArray::_RemoveTail()
+{
+	// appending to compressed data gives an error
+	if (fPipeInfo || fGDSStream->ReadOnly()) return;
+	TrimTail();
+	fHasTail = false;
+	const SIZE64 n = AllocSize(fTotalCount);
+	if (fAllocator.GetSize() > n) fAllocator.SetSize(n);
 }
 
 SIZE64 CdAllocArray::_IndexPtr(const C_Int32 DimI[])

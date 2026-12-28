@@ -431,7 +431,7 @@ namespace CoreArray
 						Src->_Find_Position(IdxEnd);
 						pE = Src->_ActualPosition;
 					} else
-						pE = Src->_TotalSize;
+						pE = Src->_Find_End();
 
 					// Copy the block to the end of this container. A large block
 					// is copied between the underlying streams, which move whole
@@ -549,6 +549,14 @@ namespace CoreArray
 			}
 		}
 
+		/// set the size of the data and the checkpoints to the end of the last string
+		virtual void TrimTail()
+		{
+			this->_TotalSize = _Find_End();
+			fPersistIndex.Truncate(this->fTotalCount);
+			_SetCursorEnd(this->fTotalCount);
+		}
+
 		/// the array has Count elements now, and the cursor is at the end
 		void _SetCursorEnd(C_Int64 Count)
 		{
@@ -578,6 +586,7 @@ namespace CoreArray
 			this->_ActualPosition = 0;
 			this->_CurrentIndex = 0;
 			this->_TotalSize = 0;
+			this->_InitTail();
 			fIndexing.Reset(this->fTotalCount);
 			fIndexing.Initialize();
 
@@ -758,6 +767,23 @@ namespace CoreArray
 				this->fNeedUpdate = true;
 			}
 			fIndexing.Reset(this->_CurrentIndex);
+		}
+
+		/// the byte offset after the last string
+		SIZE64 _Find_End()
+		{
+			if (!this->fHasTail) return this->_TotalSize;
+			if (this->fTotalCount <= 0) return 0;
+			if (this->_CurrentIndex != this->fTotalCount)
+			{
+				_Find_Position(this->fTotalCount - 1);
+				try {
+					_SkipString();
+				} catch (...) {
+					_ResetCursor(); throw;
+				}
+			}
+			return this->_ActualPosition;
 		}
 
 		COREARRAY_INLINE void _Find_Position(SIZE64 Index)
@@ -1028,7 +1054,7 @@ namespace CoreArray
 						Src->_Find_Position(IdxEnd);
 						pE = Src->_ActualPosition;
 					} else
-						pE = Src->_TotalSize;
+						pE = Src->_Find_End();
 
 					// Copy the block to the end of this container. A large block
 					// is copied between the underlying streams, which move whole
@@ -1146,6 +1172,14 @@ namespace CoreArray
 			}
 		}
 
+		/// set the size of the data and the checkpoints to the end of the last string
+		virtual void TrimTail()
+		{
+			this->_TotalSize = _Find_End();
+			fPersistIndex.Truncate(this->fTotalCount);
+			_SetCursorEnd(this->fTotalCount);
+		}
+
 		/// the array has Count elements now, and the cursor is at the end
 		void _SetCursorEnd(C_Int64 Count)
 		{
@@ -1175,6 +1209,7 @@ namespace CoreArray
 			this->_ActualPosition = 0;
 			this->_CurrentIndex = 0;
 			this->_TotalSize = 0;
+			this->_InitTail();
 			fIndexing.Reset(this->fTotalCount);
 			fIndexing.Initialize();
 
@@ -1403,6 +1438,23 @@ namespace CoreArray
 				this->fNeedUpdate = true;
 			}
 			fIndexing.Reset(this->_CurrentIndex);
+		}
+
+		/// the byte offset after the last string
+		SIZE64 _Find_End()
+		{
+			if (!this->fHasTail) return this->_TotalSize;
+			if (this->fTotalCount <= 0) return 0;
+			if (this->_CurrentIndex != this->fTotalCount)
+			{
+				_Find_Position(this->fTotalCount - 1);
+				try {
+					_SkipString();
+				} catch (...) {
+					_ResetCursor(); throw;
+				}
+			}
+			return this->_ActualPosition;
 		}
 
 		COREARRAY_INLINE void _Find_Position(SIZE64 Index)
