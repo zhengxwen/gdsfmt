@@ -114,15 +114,15 @@ namespace gdsfmt
 			ClassMap["sbit32"] = TdTraits< C_Int32          >::StreamName();
 			ClassMap["sbit64"] = TdTraits< C_Int64          >::StreamName();
 
-			ClassMap["sp.int"]   = TdTraits< TSpInt32 >::StreamName();
-			ClassMap["sp.int8"]  = TdTraits< TSpInt8 >::StreamName();
-			ClassMap["sp.int16"] = TdTraits< TSpInt16 >::StreamName();
-			ClassMap["sp.int32"] = TdTraits< TSpInt32 >::StreamName();
-			ClassMap["sp.int64"] = TdTraits< TSpInt64 >::StreamName();
-			ClassMap["sp.uint8"]  = TdTraits< TSpUInt8 >::StreamName();
-			ClassMap["sp.uint16"] = TdTraits< TSpUInt16 >::StreamName();
-			ClassMap["sp.uint32"] = TdTraits< TSpUInt32 >::StreamName();
-			ClassMap["sp.uint64"] = TdTraits< TSpUInt64 >::StreamName();
+			ClassMap["sp.int"]   = TdTraits< TSpv<C_Int32> >::StreamName();
+			ClassMap["sp.int8"]  = TdTraits< TSpv<C_Int8> >::StreamName();
+			ClassMap["sp.int16"] = TdTraits< TSpv<C_Int16> >::StreamName();
+			ClassMap["sp.int32"] = TdTraits< TSpv<C_Int32> >::StreamName();
+			ClassMap["sp.int64"] = TdTraits< TSpv<C_Int64> >::StreamName();
+			ClassMap["sp.uint8"]  = TdTraits< TSpv<C_UInt8> >::StreamName();
+			ClassMap["sp.uint16"] = TdTraits< TSpv<C_UInt16> >::StreamName();
+			ClassMap["sp.uint32"] = TdTraits< TSpv<C_UInt32> >::StreamName();
+			ClassMap["sp.uint64"] = TdTraits< TSpv<C_UInt64> >::StreamName();
 
 			ClassMap["rle.int"]   = TdTraits< TRleInt32 >::StreamName();
 			ClassMap["rle.uint8"] = TdTraits< TRleUInt8 >::StreamName();
@@ -142,9 +142,13 @@ namespace gdsfmt
 			ClassMap["packedreal24u"] = TdTraits< TReal24u >::StreamName();
 			ClassMap["packedreal32"]  = TdTraits< TReal32 >::StreamName();
 			ClassMap["packedreal32u"] = TdTraits< TReal32u >::StreamName();
-			ClassMap["sp.real"]    = TdTraits< TSpReal64 >::StreamName();
-			ClassMap["sp.real32"]  = TdTraits< TSpReal32 >::StreamName();
-			ClassMap["sp.real64"]  = TdTraits< TSpReal64 >::StreamName();
+			ClassMap["sp.real"]    = TdTraits< TSpv<C_Float64> >::StreamName();
+			ClassMap["sp.real32"]  = TdTraits< TSpv<C_Float32> >::StreamName();
+			ClassMap["sp.real64"]  = TdTraits< TSpv<C_Float64> >::StreamName();
+			ClassMap["sp.real8"]   = TdTraits< TSpv<TReal8> >::StreamName();
+			ClassMap["sp.real8u"]  = TdTraits< TSpv<TReal8u> >::StreamName();
+			ClassMap["sp.real16"]  = TdTraits< TSpv<TReal16> >::StreamName();
+			ClassMap["sp.real16u"] = TdTraits< TSpv<TReal16u> >::StreamName();
 			ClassMap["rle.float"]   = TdTraits< TRleReal32 >::StreamName();
 			ClassMap["rle.float32"] = TdTraits< TRleReal32 >::StreamName();
 			ClassMap["rle.real"]    = TdTraits< TRleReal64 >::StreamName();
@@ -1618,6 +1622,18 @@ COREARRAY_DLL_EXPORT SEXP gdsAddNode(SEXP Node, SEXP NodeName, SEXP Val,
 		TdTraits< TReal24u >::StreamName(),
 		TdTraits< TReal32 >::StreamName(),
 		TdTraits< TReal32u >::StreamName(),
+		TdTraits< TSpv<TReal8> >::StreamName(),
+		TdTraits< TSpv<TReal8u> >::StreamName(),
+		TdTraits< TSpv<TReal16> >::StreamName(),
+		TdTraits< TSpv<TReal16u> >::StreamName(),
+		NULL
+	};
+	static const char *SpPackedReal[] =
+	{
+		TdTraits< TSpv<TReal8> >::StreamName(),
+		TdTraits< TSpv<TReal8u> >::StreamName(),
+		TdTraits< TSpv<TReal16> >::StreamName(),
+		TdTraits< TSpv<TReal16u> >::StreamName(),
 		NULL
 	};
 
@@ -1684,6 +1700,10 @@ COREARRAY_DLL_EXPORT SEXP gdsAddNode(SEXP Node, SEXP NodeName, SEXP Val,
 			} else
 				n--;
 			if (XLENGTH(Param) > n) Rf_error("%s", ERR_UNUSED);
+			// checked before an existing node is replaced
+			if (IsElement(stm, SpPackedReal) && R_FINITE(FixedReal_Offset) &&
+					(FixedReal_Offset != 0))
+				Rf_error("'offset' should be zero for a sparse array.");
 		} else {
 			if (XLENGTH(Param) > 0) Rf_error("%s", ERR_UNUSED);
 		}

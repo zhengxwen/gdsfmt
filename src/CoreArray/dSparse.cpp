@@ -45,6 +45,23 @@ namespace CoreArray
 			dObjManager().AddClass(TdTraits< T >::StreamName(), \
 				OnObjCreate< CLASS >, CdObjClassMgr::CType, Desp)
 
+		// with variable-length numbers of zeros
+		REG_CLASS(TSpv<C_Int8>,    CdSpInt8,    ctArray, "sparse signed integer of 8 bits");
+		REG_CLASS(TSpv<C_Int16>,   CdSpInt16,   ctArray, "sparse signed integer of 16 bits");
+		REG_CLASS(TSpv<C_Int32>,   CdSpInt32,   ctArray, "sparse signed integer of 32 bits");
+		REG_CLASS(TSpv<C_Int64>,   CdSpInt64,   ctArray, "sparse signed integer of 64 bits");
+		REG_CLASS(TSpv<C_UInt8>,   CdSpUInt8,   ctArray, "sparse unsigned integer of 8 bits");
+		REG_CLASS(TSpv<C_UInt16>,  CdSpUInt16,  ctArray, "sparse unsigned integer of 16 bits");
+		REG_CLASS(TSpv<C_UInt32>,  CdSpUInt32,  ctArray, "sparse unsigned integer of 32 bits");
+		REG_CLASS(TSpv<C_UInt64>,  CdSpUInt64,  ctArray, "sparse unsigned integer of 64 bits");
+		REG_CLASS(TSpv<C_Float32>, CdSpReal32,  ctArray, "sparse real number (32 bits)");
+		REG_CLASS(TSpv<C_Float64>, CdSpReal64,  ctArray, "sparse real number (64 bits)");
+		REG_CLASS(TSpv<TReal8>,    CdSpReal8,   ctArray, "sparse packed real number (signed 8 bits)");
+		REG_CLASS(TSpv<TReal8u>,   CdSpReal8u,  ctArray, "sparse packed real number (unsigned 8 bits)");
+		REG_CLASS(TSpv<TReal16>,   CdSpReal16,  ctArray, "sparse packed real number (signed 16 bits)");
+		REG_CLASS(TSpv<TReal16u>,  CdSpReal16u, ctArray, "sparse packed real number (unsigned 16 bits)");
+
+		// with 16-bit numbers of zeros, created by gdsfmt before v1.50.4
 		// integers
 		REG_CLASS(TSpInt8,  CdSparseInt8,  ctArray, "sparse signed integer of 8 bits");
 		REG_CLASS(TSpInt16, CdSparseInt16, ctArray, "sparse signed integer of 16 bits");
@@ -131,7 +148,7 @@ void CdSpExStruct::SpSave(CdWriter &Writer, CdBlockStream *GDSStream)
 	}
 }
 
-void CdSpExStruct::SpWriteZero(CdAllocator &Allocator)
+void CdSpExStruct::Sp16WriteZero(CdAllocator &Allocator)
 {
 	if (fNumZero > 0)
 	{
@@ -155,7 +172,7 @@ void CdSpExStruct::SpWriteZero(CdAllocator &Allocator)
 	}
 }
 
-void CdSpExStruct::SpSetPos(C_Int64 idx, CdAllocator &Allocator,
+void CdSpExStruct::Sp16SetPos(C_Int64 idx, CdAllocator &Allocator,
 	C_Int64 TotalCount)
 {
 	if (fCurIndex == idx)
@@ -193,33 +210,7 @@ void CdSpExStruct::SpSetPos(C_Int64 idx, CdAllocator &Allocator,
 			fCurStreamPosition = 0;
 		}
 
-		// binary search
-		if (fIndexingStream && fNumIndex > 0)
-		{
-			LoadArrayIndex();
-			C_Int64 st=0, ed=fNumIndex, CI=0, CI_i=0;
-			while (st < ed)
-			{
-				C_Int64 mid = (st + ed) / 2;
-				C_Int64 I = fArrayIndex[mid];
-				if (I <= idx)
-				{
-					CI = I; CI_i = mid;
-					if (I == idx) break; else st = mid + 1;
-				} else
-					ed = mid;
-			}
-			if (CI > fCurIndex)
-			{
-				const int SIZE = sizeof(SIZE64) + GDS_POS_SIZE;
-				fIndexingStream->SetPosition(CI_i * SIZE + sizeof(C_Int64));
-				TdGDSPos s;
-				BYTE_LE<CdStream>(fIndexingStream) >> s;
-				// both or none, since the reading may fail
-				fCurIndex = CI;
-				fCurStreamPosition = s;
-			}
-		}
+		SpFindIndex(idx);
 
 		// move forward to the correct position (fCurIndex <= idx)
 		SS.SetPosition(fCurStreamPosition);
@@ -239,6 +230,98 @@ void CdSpExStruct::SpSetPos(C_Int64 idx, CdAllocator &Allocator,
 				SS.SetPosition(fCurStreamPosition);
 				break;
 			}
+		}
+	}
+}
+
+void CdSpExStruct::SpvWriteZero(CdAllocator &Allocator)
+{
+	if (fNumZero > 0)
+	{
+		// there is no value to follow, so the last zero takes its place
+		static const C_UInt8 ZERO[sizeof(C_UInt64)] = { 0 };
+		Allocator.SetPosition(fTotalStreamSize);
+		while (fNumZero > 0)
+		{
+			C_Int64 n = fNumZero - 1;
+			if (n > _INTERNAL::SPV_MAX_ZERO) n = _INTERNAL::SPV_MAX_ZERO;
+			C_UInt8 Buf[_INTERNAL::SPV_MAX_SIZE];
+			const int sz = _INTERNAL::SPV_StoreZero(Buf, n);
+			Allocator.WriteData(Buf, sz);
+			Allocator.WriteData(ZERO, SpElmSize);
+			fTotalStreamSize += sz + SpElmSize;
+			fNumZero -= n + 1;
+			// counted here, but a checkpoint waits for the next non-zero value
+			if (fNumRecord >= 0) fNumRecord ++;
+		}
+	}
+}
+
+void CdSpExStruct::SpvSetPos(C_Int64 idx, CdAllocator &Allocator,
+	C_Int64 TotalCount)
+{
+	if ((idx < 0) || (idx > TotalCount))
+		throw ErrArray("CdSpvArray::SetStreamPos: Invalid Index.");
+	if (idx == TotalCount)
+	{
+		fCurIndex = TotalCount;
+		fCurStreamPosition = fTotalStreamSize;
+	} else if (idx != fCurIndex)
+	{
+		BYTE_LE<CdAllocator> SS(Allocator);
+		int sz;
+		if (idx > fCurIndex)
+		{
+			// it is likely to be in the same record
+			SS.SetPosition(fCurStreamPosition);
+			if (idx <= fCurIndex + _INTERNAL::SPV_ReadZero(SS, sz))
+			{
+				SS.SetPosition(fCurStreamPosition);
+				return;
+			}
+		} else
+			fCurIndex = fCurStreamPosition = 0;
+		SpFindIndex(idx);
+		// move forward to the record holding the element (fCurIndex <= idx)
+		while (fCurIndex < idx)
+		{
+			SS.SetPosition(fCurStreamPosition);
+			const C_Int64 n = _INTERNAL::SPV_ReadZero(SS, sz);
+			if (idx <= fCurIndex + n) break;
+			fCurIndex += n + 1;
+			fCurStreamPosition += sz + SpElmSize;
+		}
+	}
+	Allocator.SetPosition(fCurStreamPosition);
+}
+
+void CdSpExStruct::SpFindIndex(C_Int64 idx)
+{
+	// binary search
+	if (fIndexingStream && fNumIndex > 0)
+	{
+		LoadArrayIndex();
+		C_Int64 st=0, ed=fNumIndex, CI=0, CI_i=0;
+		while (st < ed)
+		{
+			C_Int64 mid = (st + ed) / 2;
+			C_Int64 I = fArrayIndex[mid];
+			if (I <= idx)
+			{
+				CI = I; CI_i = mid;
+				if (I == idx) break; else st = mid + 1;
+			} else
+				ed = mid;
+		}
+		if (CI > fCurIndex)
+		{
+			const int SIZE = sizeof(SIZE64) + GDS_POS_SIZE;
+			fIndexingStream->SetPosition(CI_i * SIZE + sizeof(C_Int64));
+			TdGDSPos s;
+			BYTE_LE<CdStream>(fIndexingStream) >> s;
+			// both or none, since the reading may fail
+			fCurIndex = CI;
+			fCurStreamPosition = s;
 		}
 	}
 }

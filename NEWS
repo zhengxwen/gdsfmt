@@ -1,3 +1,17 @@
+CHANGES IN VERSION 1.50.4
+-------------------------
+
+NEW FEATURES
+
+    o new storage types "sp.real8", "sp.real8u", "sp.real16" and "sp.real16u":
+      sparse arrays of packed real numbers, stored as 8-bit or 16-bit integers
+      with a user-defined 'scale' and without an offset
+
+    o a new format of sparse arrays, used for all new "sp.*" nodes: smaller
+      files, but the new nodes cannot be read by the previous versions; the
+      existing nodes keep their format and can still be read and appended to
+
+
 CHANGES IN VERSION 1.50.3
 -------------------------
 
