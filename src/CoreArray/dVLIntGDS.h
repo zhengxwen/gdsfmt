@@ -137,7 +137,7 @@ namespace CoreArray
 		virtual void Saving(CdWriter &Writer);
 		/// get the size in byte corresponding to the count 'Num'
 		virtual SIZE64 AllocSize(C_Int64 Num);
-		virtual void TrimTail();
+		virtual SIZE64 TrimTail();
 		/// append n zeros
 		virtual void IterInit(CdIterator &I, SIZE64 n);
 		/// remove the last n elements
@@ -411,7 +411,7 @@ namespace CoreArray
 		virtual void Saving(CdWriter &Writer);
 		/// get the size in byte corresponding to the count 'Num'
 		virtual SIZE64 AllocSize(C_Int64 Num);
-		virtual void TrimTail();
+		virtual SIZE64 TrimTail();
 		/// append n zeros
 		virtual void IterInit(CdIterator &I, SIZE64 n);
 		/// remove the last n elements

@@ -83,6 +83,17 @@ bool CdVarLenIndex::Match(C_Int64 Index, SIZE64 Pos) const
 	return (SIZE64(p) == Pos) || (SIZE64(p) < i * STRIDE);  // or a gap
 }
 
+bool CdVarLenIndex::Confirm(C_Int64 Index, SIZE64 Pos) const
+{
+	const C_Int64 i = Index / STRIDE;
+	if (!fStream || (i < 1) || (i > fStream->GetSize() / GDS_POS_SIZE))
+		return false;
+	fStream->SetPosition((i-1)*GDS_POS_SIZE);
+	TdGDSPos p;
+	BYTE_LE<CdStream>(fStream) >> p;
+	return SIZE64(p) == Pos;
+}
+
 void CdVarLenIndex::Store(C_Int64 Index, SIZE64 Pos)
 {
 	if (!fStream || (Index < STRIDE)) return;
@@ -850,7 +861,7 @@ static bool fill_selection(C_Int32 DimSize, const C_BOOL Selection[],
 		// find the first
 		const C_BOOL *s = Selection;
 		OutStart = 0;
-		for (C_Int32 D = DimSize; D >= 0; D--)
+		for (C_Int32 D = DimSize; D > 0; D--)
 		{
 			if (*s) break;
 			s ++; OutStart ++;
@@ -864,7 +875,7 @@ static bool fill_selection(C_Int32 DimSize, const C_BOOL Selection[],
 		// find the last
 		s = Selection + DimSize - 1;
 		C_Int32 _st = DimSize - 1;
-		for (C_Int32 D = DimSize; D >= 0; D--)
+		for (C_Int32 D = DimSize; D > 0; D--)
 		{
 			if (*s) break;
 			s --; _st --;
@@ -968,6 +979,8 @@ static const char *ERR_DIM_INDEX_VAL = "Invalid %d-th dimension size: %d.";
 static const char *ERR_APPEND_SV     = "Invalid 'InSV' in 'CdAllocArray::Append'.";
 static const char *ERR_APPEND_LEN    =
 	"Too many elements to append: the length of the dimension along which data are appended should not be greater than %d.";
+static const char *ERR_APPEND_DIM    =
+	"No data can be appended, since the length of another dimension is zero.";
 static const char *ERR_SETDLEN_VARLEN =
 	"Only the dimension along which data are appended can be resized, since the elements are of variable length.";
 static const char *ERR_PACKED_MODE   = "Invalid packed/compression method '%s'.";
@@ -1240,11 +1253,12 @@ void CdAllocArray::Synchronize()
 {
 	CdAbstractArray::Synchronize();
 
-	if (fGDSStream && (!fGDSStream->ReadOnly()) && fNeedUpdate)
+	if (fGDSStream && !fGDSStream->ReadOnly())
 	{
+		// data may have been written after the last update
 		if (fAllocator.BufStream())
 			fAllocator.BufStream()->FlushWrite();
-		UpdateInfo(NULL);
+		if (fNeedUpdate) UpdateInfo(NULL);
 	}
 }
 
@@ -1667,13 +1681,24 @@ void CdAllocArray::_CheckAppendLen(C_Int64 Cnt) const
 		throw ErrArray(ERR_APPEND_LEN, (int)MaxLen);
 }
 
+void CdAllocArray::_PrepareAppend()
+{
+	// the length of the growing dimension would be undefined
+	if (fDimension.front().DimElmCnt <= 0)
+		throw ErrArray(ERR_APPEND_DIM);
+	// compressed data cannot be changed
+	if (fPipeInfo && fAllocator.BufStream() &&
+			!fPipeInfo->WriteMode(*fAllocator.BufStream()))
+		throw ErrAllocWrite();
+	if (fHasTail) _RemoveTail();
+}
+
 void CdAllocArray::_RemoveTail()
 {
-	// appending to compressed data gives an error
+	// only raw data can be cut
 	if (fPipeInfo || fGDSStream->ReadOnly()) return;
-	TrimTail();
+	const SIZE64 n = TrimTail();
 	fHasTail = false;
-	const SIZE64 n = AllocSize(fTotalCount);
 	if (fAllocator.GetSize() > n) fAllocator.SetSize(n);
 }
 

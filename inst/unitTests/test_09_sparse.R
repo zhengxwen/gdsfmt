@@ -51,6 +51,58 @@ test.sparse.index <- function()
 }
 
 
+test.sparse.functions <- function()
+{
+	on.exit({
+		showfile.gds(closeall=TRUE, verbose=FALSE)
+		unlink("tmp.gds", force=TRUE)
+	})
+
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n\n>>>> test.sparse.functions <<<<\n")
+
+	m <- matrix(c(0L, 3L, 0L, 0L, 5L, 6L), nrow=2L)
+	for (s in c("sp.int32", "dSparseInt32"))
+	{
+		f <- createfn.gds("tmp.gds")
+		n <- add.gdsn(f, "m", m, storage=s)
+
+		# replace the zeros
+		v <- m; v[v == 0L] <- 9L
+		checkEquals(read.gdsn(n, .value=0L, .substitute=9L), v, paste(s, ".value=0"))
+		checkEquals(readex.gdsn(n, list(1:2, 2:3), .value=0L, .substitute=9L),
+			v[, 2:3], paste(s, ".value=0 with a selection"))
+
+		# a selection of numbers in assign.gdsn
+		k <- add.gdsn(f, "k", storage=n)
+		assign.gdsn(k, n, seldim=list(2:1, c(3L, 1L)))
+		checkEquals(read.gdsn(k, .sparse=FALSE), m[2:1, c(3L, 1L)],
+			paste(s, "assign.gdsn"))
+
+		# '.sparse' for the nodes in a list
+		d <- add.gdsn(f, "list", list(x=1:3))
+		add.gdsn(d, "y", c(0L, 2L, 0L), storage=s)
+		checkEquals(read.gdsn(d, .sparse=FALSE), list(x=1:3, y=c(0L, 2L, 0L)),
+			paste(s, "in a list"))
+
+		# nothing can be appended to compressed data, zeros neither
+		n <- add.gdsn(f, "z", c(1L, 0L, 2L), storage=s, compress="ZIP_RA",
+			closezip=TRUE)
+		for (i in 1:2)
+		{
+			checkException(append.gdsn(n, c(0L, 0L)), silent=TRUE)
+			checkException(append.gdsn(n, c(0L, 5L)), silent=TRUE)
+			checkEquals(read.gdsn(n, .sparse=FALSE), c(1L, 0L, 2L),
+				paste(s, "compressed node", i))
+			closefn.gds(f)
+			f <- openfn.gds("tmp.gds", readonly=FALSE)
+			n <- index.gdsn(f, "z")
+		}
+		closefn.gds(f)
+	}
+}
+
+
 test.sparse.array <- function()
 {
 	on.exit({

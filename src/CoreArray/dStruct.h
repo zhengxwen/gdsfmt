@@ -86,6 +86,7 @@ namespace CoreArray
 		void Attach(CdBlockStream *Stream) { fStream = Stream; fUsable = true; }
 
 		/// whether Lookup() can use the checkpoints, true by default
+		bool Usable() const { return fUsable; }
 		void SetUsable(bool val) { fUsable = val; }
 
 		/// the last checkpoint at or before Index, if there is a usable one
@@ -96,6 +97,10 @@ namespace CoreArray
 		/** \param Index    a multiple of STRIDE
 		 *  \return true if there is no usable checkpoint at Index **/
 		bool Match(C_Int64 Index, SIZE64 Pos) const;
+
+		/// return true if there is a checkpoint at element Index and it is Pos
+		/** \param Index    a multiple of STRIDE **/
+		bool Confirm(C_Int64 Index, SIZE64 Pos) const;
 
 		/// record the byte offset of element Index, a multiple of STRIDE
 		/** It is ignored if the checkpoint before it is missing. **/
@@ -596,9 +601,11 @@ namespace CoreArray
 		/// true if the data stream may hold elements after the last one
 		/** The dimension counts complete columns only, so the elements of an
 		 *  incomplete last column remain in the stream when the array is
-		 *  loaded again. It is used by the arrays whose elements take different
-		 *  numbers of bytes, where the end of the last element is not known
-		 *  without reading, and always false for the others.
+		 *  loaded again; so do the elements appended after the last saving if
+		 *  the program stopped unexpectedly, or by a failed appending. It is
+		 *  true after loading an array whose elements take different numbers
+		 *  of bytes, where the end of the last element is not known without
+		 *  reading, and always false for the others.
 		**/
 		bool fHasTail;
 
@@ -640,26 +647,30 @@ namespace CoreArray
 		/// check the validity when ::SetDLen is called
 		void _CheckSetDLen(int I, C_Int32 Value);
 		/// called before Cnt elements are appended
-		/** Check the length of the growing dimension: if it is too large, throw
-		 *  an error with nothing written. Then remove the incomplete column
-		 *  found in a loaded data stream, if any. **/
+		/** If they cannot be appended, throw an error with nothing changed.
+		 *  Then remove the elements after the last one found in a loaded data
+		 *  stream, if any. **/
 		COREARRAY_INLINE void _CheckAppend(C_Int64 Cnt)
 		{
+			if (Cnt <= 0) return;
 			// quick, since the length is never greater than the total count
 			if (fTotalCount + Cnt > TdTraits<C_Int32>::Max())
 				_CheckAppendLen(Cnt);
-			if (fHasTail) _RemoveTail();
+			if (fPipeInfo || fHasTail || (fDimension.front().DimElmCnt <= 0))
+				_PrepareAppend();
 		}
+		/// called by _CheckAppend, unless there is nothing to do
+		void _PrepareAppend();
 		/// set fHasTail after loading
-		COREARRAY_INLINE void _InitTail()
-		{
-			fHasTail = fGDSStream && (fDimension.front().DimElmCnt > 1);
-		}
+		COREARRAY_INLINE void _InitTail() { fHasTail = (fGDSStream != NULL); }
 		/// remove the elements after the last one from the data stream
 		void _RemoveTail();
 		/// set the size of the data and the checkpoints to the end of the last
 		/// element, called when fHasTail is true
-		virtual void TrimTail() { }
+		/** If there is something to remove, the end is found again without the
+		 *  checkpoints, since they might be damaged.
+		 *  \return the number of bytes in the data stream to be kept **/
+		virtual SIZE64 TrimTail() { return AllocSize(fTotalCount); }
 		/// SetDLen() of a container whose elements take different numbers of
 		/// bytes: only the first dimension can change once there is data
 		void _SetDLenVarLen(int I, C_Int32 Value);

@@ -336,3 +336,69 @@ test.append.incomplete_column <- function()
 		closefn.gds(f)
 	}
 }
+
+
+# the dimension is changed when the last column is incomplete
+test.append.incomplete_column_setdim <- function()
+{
+	on.exit({
+		showfile.gds(closeall=TRUE, verbose=FALSE)
+		unlink("tmp.gds", force=TRUE)
+	})
+
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n\n>>>> test.append.incomplete_column_setdim <<<<\n")
+
+	for (st in c("int32", "vl_int", "string", "sp.int32", "dSparseInt32",
+		"rle.int32", "rle.string"))
+	{
+		cvt <- if (grepl("string", st)) as.character else as.integer
+		get <- function(n) as.vector(if (is.sparse.gdsn(n))
+			read.gdsn(n, .sparse=FALSE) else read.gdsn(n))
+		for (val in list(101:114, rep(7L, 14L)))
+		{
+			for (cp in c("", "ZIP_RA"))
+			{
+				f <- createfn.gds("tmp.gds")
+				n <- add.gdsn(f, "x", storage=st, valdim=c(5L, 0L), compress=cp)
+				suppressWarnings(append.gdsn(n, cvt(val)))
+				closefn.gds(f)
+				# the same number of elements
+				for (dm in list(10L, c(2L, 5L), 10L))
+				{
+					f <- openfn.gds("tmp.gds", readonly=FALSE)
+					n <- index.gdsn(f, "x")
+					setdim.gdsn(n, dm)
+					checkIdentical(get(n), cvt(val[1:10]), paste(st, cp, "setdim"))
+					closefn.gds(f)
+				}
+				f <- openfn.gds("tmp.gds", readonly=FALSE)
+				n <- index.gdsn(f, "x")
+				# a copy of the node
+				k <- add.gdsn(f, "copy", storage=st)
+				append.gdsn(k, n)
+				append.gdsn(k, cvt(1:3))
+				checkIdentical(get(k), cvt(c(val[1:10], 1:3)), paste(st, cp, "copy"))
+				if (cp != "") compression.gdsn(n, "")
+				append.gdsn(n, cvt(1:3))
+				for (i in 1:2)
+				{
+					checkIdentical(get(n), cvt(c(val[1:10], 1:3)), paste(st, cp, i))
+					closefn.gds(f)
+					f <- openfn.gds("tmp.gds")
+					n <- index.gdsn(f, "x")
+				}
+				closefn.gds(f)
+			}
+		}
+
+		# no row
+		f <- createfn.gds("tmp.gds")
+		n <- add.gdsn(f, "x", matrix(cvt(integer()), nrow=0L, ncol=3L), storage=st)
+		dm <- objdesp.gdsn(n)$dim
+		checkEquals(dm[1L], 0L, paste(st, "no row"))
+		checkException(append.gdsn(n, cvt(1:3)), silent=TRUE)
+		checkEquals(objdesp.gdsn(n)$dim, dm, paste(st, "no row"))
+		closefn.gds(f)
+	}
+}

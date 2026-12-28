@@ -175,6 +175,27 @@ BUG FIXES
     o random access to a sparse node was slow if the file had been closed and
       reopened between many small appends
 
+    o if R stopped unexpectedly after `sync.gds()`, data appended later to a
+      sparse, "vl_int", "vl_uint" or variable-length string node were saved at
+      a wrong position
+
+    o `sync.gds()` did not save the values replaced by `write.gdsn()` with
+      'start' and 'count', until the file was closed
+
+    o appending zeros to a compressed sparse node in the reading mode gave no
+      error, but damaged the node
+
+    o `assign.gdsn(, seldim=)` with numeric indices failed on a sparse node,
+      after removing the data of the destination
+
+    o `read.gdsn()` and `readex.gdsn()` ignored '.value=0' on a sparse node, and
+      `read.gdsn()` ignored '.sparse' for the nodes in a list
+
+    o reading a string with a damaged length might take very long and use a huge
+      amount of memory
+
+    o appending data to a matrix without rows might crash R
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------

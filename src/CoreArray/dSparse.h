@@ -406,6 +406,10 @@ namespace CoreArray
 		/// keep the first Num of TotalCount elements, Num < TotalCount
 		void SpTruncate(C_Int64 Num, CdAllocator &Allocator,
 			C_Int64 TotalCount);
+		/// remove what the stream holds after TotalCount elements
+		void SpTrimTail(CdAllocator &Allocator, C_Int64 TotalCount);
+		/// keep the first Num checkpoints
+		void SpResizeIndex(C_Int64 Num);
 
 	private:
 		/// load array indices for random access
@@ -623,9 +627,12 @@ namespace CoreArray
 		}
 
 		/// set the size of the data and the checkpoints to the end of the last element
-		virtual void TrimTail()
+		virtual SIZE64 TrimTail()
 		{
-			SpTruncate(this->fTotalCount, this->fAllocator, this->fTotalCount + 1);
+			SpTrimTail(this->fAllocator, this->fTotalCount);
+			// the zeros of a record which is cut go back to the file now
+			SpWriteZero(this->fAllocator);
+			return fTotalStreamSize;
 		}
 
 		/// move the encoded records of Src[Start, Start+Count) to the tail
@@ -674,8 +681,18 @@ namespace CoreArray
 			// checkpoints go in only once the bytes they point at are there:
 			// a copy that fails part-way then leaves the table describing
 			// nothing beyond the data, rather than the other way round
-			if (fIndexingStream)
-				IndexRecords(Src, Start, P1, P2, Delta);
+			if (this->fIndexingStream)
+			{
+				const C_Int64 OldNum = this->fNumIndex, OldRec = this->fNumRecord;
+				try {
+					IndexRecords(Src, Start, P1, P2, Delta);
+				} catch (...) {
+					// nothing is appended
+					this->SpResizeIndex(OldNum);
+					this->fNumRecord = OldRec;
+					throw;
+				}
+			}
 			fTotalStreamSize += P2 - P1;
 
 			// check

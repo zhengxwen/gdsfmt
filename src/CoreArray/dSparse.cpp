@@ -277,15 +277,46 @@ void CdSpExStruct::SpTruncate(C_Int64 Num, CdAllocator &Allocator,
 		LoadArrayIndex();
 		C_Int64 n = fNumIndex;
 		while ((n > 0) && (fArrayIndex[n-1] > fCurIndex)) n --;
-		if (n < fNumIndex)
-		{
-			fIndexingStream->SetSize(n * (sizeof(SIZE64) + GDS_POS_SIZE));
-			fArrayIndex.resize(n);
-			fNumIndex = n;
-		}
+		SpResizeIndex(n);
 	}
 	// the last checkpoint may be another one
 	fNumRecord = -1;
+}
+
+void CdSpExStruct::SpTrimTail(CdAllocator &Allocator, C_Int64 TotalCount)
+{
+	// element TotalCount is the first one to be removed, if any
+	const C_Int64 Total = TotalCount + 1;
+	SIZE64 pos = -1;
+	try {
+		SpSetPos(TotalCount, Allocator, Total);
+		pos = fCurStreamPosition;
+	} catch (...) { }
+	if ((fCurIndex != TotalCount) || (pos != fTotalStreamSize))
+	{
+		// find it again without the checkpoints, since they might be damaged
+		const C_Int64 n = fNumIndex;
+		fCurIndex = fCurStreamPosition = 0;
+		fNumIndex = 0;
+		try {
+			SpSetPos(TotalCount, Allocator, Total);
+		} catch (...) {
+			fNumIndex = n; throw;
+		}
+		fNumIndex = n;
+		if (fCurStreamPosition != pos) SpResizeIndex(0);
+	}
+	SpTruncate(TotalCount, Allocator, Total);
+}
+
+void CdSpExStruct::SpResizeIndex(C_Int64 Num)
+{
+	if (fIndexingStream && (Num < fNumIndex))
+	{
+		fIndexingStream->SetSize(Num * (sizeof(SIZE64) + GDS_POS_SIZE));
+		if (!fArrayIndex.empty()) fArrayIndex.resize(Num);
+		fNumIndex = Num;
+	}
 }
 
 C_Int64 CdSpExStruct::SpMaxNumRecord(SIZE64 Pos, int MinSize)

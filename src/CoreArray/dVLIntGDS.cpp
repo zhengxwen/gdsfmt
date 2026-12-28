@@ -69,17 +69,27 @@ static void SkipVLInt(CdAllocator &A, C_Int64 n)
 
 /// compare the current position with the checkpoint at element idx
 /** If they are different, either of them is wrong. The integers are fine if
- *  the rest of them ends at the end of the data (Size), and then the
- *  checkpoints are not used any more. **/
+ *  they agree with a later checkpoint, or the rest of them ends at the end of
+ *  the data (Size), and then the checkpoints are not used any more. **/
 static void CheckVLIntPos(CdAllocator &A, CdVarLenIndex &Index, C_Int64 idx,
 	C_Int64 Count, SIZE64 Size)
 {
 	const SIZE64 pos = A.Position();
 	if (Index.Match(idx, pos)) return;
-	bool ok;
+	bool ok = false;
 	try {
-		SkipVLInt(A, Count - idx);
-		ok = (A.Position() == Size);
+		const C_Int64 SD = CdVarLenIndex::STRIDE;
+		C_Int64 i = idx;
+		for (; !ok && (Count - i >= SD); )
+		{
+			SkipVLInt(A, SD); i += SD;
+			ok = Index.Confirm(i, A.Position());
+		}
+		if (!ok)
+		{
+			SkipVLInt(A, Count - i);
+			ok = (A.Position() == Size);
+		}
 	} catch (...) { ok = false; }
 	if (!ok)
 	{
@@ -261,11 +271,24 @@ void CdVL_Int::Saving(CdWriter &Writer)
 	}
 }
 
-void CdVL_Int::TrimTail()
+SIZE64 CdVL_Int::TrimTail()
 {
-	SetStreamPos(fTotalCount);
+	SIZE64 pos = -1;
+	try {
+		SetStreamPos(fTotalCount);
+		pos = fCurStreamPosition;
+	} catch (...) { }
+	if (pos != fTotalStreamSize)
+	{
+		const bool usable = fPersistIndex.Usable();
+		fCurIndex = fCurStreamPosition = 0;
+		fPersistIndex.SetUsable(false);
+		SetStreamPos(fTotalCount);
+		if (fCurStreamPosition == pos) fPersistIndex.SetUsable(usable);
+	}
 	fTotalStreamSize = fCurStreamPosition;
 	fPersistIndex.Truncate(fTotalCount);
+	return fTotalStreamSize;
 }
 
 SIZE64 CdVL_Int::AllocSize(C_Int64 Num)
@@ -516,11 +539,24 @@ void CdVL_UInt::Saving(CdWriter &Writer)
 	}
 }
 
-void CdVL_UInt::TrimTail()
+SIZE64 CdVL_UInt::TrimTail()
 {
-	SetStreamPos(fTotalCount);
+	SIZE64 pos = -1;
+	try {
+		SetStreamPos(fTotalCount);
+		pos = fCurStreamPosition;
+	} catch (...) { }
+	if (pos != fTotalStreamSize)
+	{
+		const bool usable = fPersistIndex.Usable();
+		fCurIndex = fCurStreamPosition = 0;
+		fPersistIndex.SetUsable(false);
+		SetStreamPos(fTotalCount);
+		if (fCurStreamPosition == pos) fPersistIndex.SetUsable(usable);
+	}
 	fTotalStreamSize = fCurStreamPosition;
 	fPersistIndex.Truncate(fTotalCount);
+	return fTotalStreamSize;
 }
 
 SIZE64 CdVL_UInt::AllocSize(C_Int64 Num)
