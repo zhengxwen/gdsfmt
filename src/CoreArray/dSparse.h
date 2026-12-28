@@ -646,6 +646,18 @@ namespace CoreArray
 			vector<int> &out_i, vector<int> &out_p, vector<double> &out_x,
 			int &out_ncol, int &out_nrow) = 0;
 
+		/// read the non-zero values of cnt successive elements starting from st
+		/** \param sel    the selection of the elements, or NULL for all
+		 *  \param out_i  the indices of the values among the selected elements
+		 *  \param out_x  the values; a stored integer of more than 32 bits
+		 *                might be converted to zero
+		**/
+		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+			vector<int> &out_i, vector<C_Int32> &out_x) = 0;
+		/// read the non-zero values of cnt successive elements starting from st
+		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+			vector<int> &out_i, vector<double> &out_x) = 0;
+
 	protected:
 		const int SpElmSize;  ///< the size of element (e.g., 4 for C_Int32)
 		TdGDSBlockID fIndexingID;       ///< indexing block ID
@@ -840,6 +852,19 @@ namespace CoreArray
 			}
 		}
 
+		/// read the non-zero values of cnt successive elements starting from st
+		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+			vector<int> &out_i, vector<C_Int32> &out_x)
+		{
+			read_run(st, cnt, sel, out_i, out_x);
+		}
+		/// read the non-zero values of cnt successive elements starting from st
+		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+			vector<int> &out_i, vector<double> &out_x)
+		{
+			read_run(st, cnt, sel, out_i, out_x);
+		}
+
 		/// set the length of the specified dimension
 		virtual void SetDLen(int I, C_Int32 Value)
 		{
@@ -912,6 +937,24 @@ namespace CoreArray
 		/// read data in a form of sparse structure
 		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
 			vector<int> &out_i, vector<double> &out_x) = 0;
+		/// read data in a form of sparse structure
+		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+			vector<int> &out_i, vector<C_Int32> &out_x) = 0;
+
+	private:
+		/// SpReadRun() for each type in memory
+		template<typename MEM_TYPE>
+			void read_run(C_Int64 st, int cnt, const C_BOOL *sel,
+				vector<int> &out_i, vector<MEM_TYPE> &out_x)
+		{
+			if (st<0 || cnt<0 || cnt>this->fTotalCount-st)
+				throw ErrContainer("Invalid input in SpReadRun()");
+			SpWriteZero(this->fAllocator);
+			out_i.clear(); out_x.clear();
+			CdIterator I = this->IterBegin();
+			I.Ptr = st;
+			read_sp(I, cnt, sel, out_i, out_x);
+		}
 	};
 
 
@@ -1078,6 +1121,21 @@ namespace CoreArray
 		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
 			vector<int> &out_i, vector<double> &out_x)
 		{
+			read_sp_val(I, n, sel, out_i, out_x);
+		}
+		/// read data in a form of sparse structure
+		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+			vector<int> &out_i, vector<C_Int32> &out_x)
+		{
+			read_sp_val(I, n, sel, out_i, out_x);
+		}
+
+	private:
+		/// read_sp() for each type in memory
+		template<typename MEM_TYPE>
+			void read_sp_val(CdIterator &I, int n, const C_BOOL *sel,
+				vector<int> &out_i, vector<MEM_TYPE> &out_x)
+		{
 			if (n <= 0) return;
 			if (sel)
 			{
@@ -1132,7 +1190,7 @@ namespace CoreArray
 					// IT->fCurIndex should be = I.Ptr, *sel = TRUE
 					ElmTypeEx Val; SS >> Val;
 					out_i.push_back(ii++);
-					out_x.push_back(Val);
+					out_x.push_back(VAL_CONVERT(MEM_TYPE, ElmTypeEx, Val));
 					if (sel) sel++;
 					this->fCurStreamPosition += sz + sizeof(Val);
 					I.Ptr++; this->fCurIndex = I.Ptr; n--;
@@ -1373,6 +1431,21 @@ namespace CoreArray
 		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
 			vector<int> &out_i, vector<double> &out_x)
 		{
+			read_sp_val(I, n, sel, out_i, out_x);
+		}
+		/// read data in a form of sparse structure
+		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+			vector<int> &out_i, vector<C_Int32> &out_x)
+		{
+			read_sp_val(I, n, sel, out_i, out_x);
+		}
+
+	private:
+		/// read_sp() for each type in memory
+		template<typename MEM_TYPE>
+			void read_sp_val(CdIterator &I, int n, const C_BOOL *sel,
+				vector<int> &out_i, vector<MEM_TYPE> &out_x)
+		{
 			if (sel)
 			{
 				// leave out both ends which are not selected
@@ -1406,7 +1479,7 @@ namespace CoreArray
 					if (!_INTERNAL::IS_ZERO(Val))
 					{
 						out_i.push_back(ii);
-						out_x.push_back(Codec::template Load<double>(prm, Val));
+						out_x.push_back(Codec::template Load<MEM_TYPE>(prm, Val));
 					}
 					ii ++;
 				}

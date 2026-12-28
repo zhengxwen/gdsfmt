@@ -2298,6 +2298,19 @@ COREARRAY_DLL_EXPORT SEXP gdsDeleteAttr(SEXP Node, SEXP Name)
 // Data Operations
 // ----------------------------------------------------------------------------
 
+/// get the mode of GDS_R_Array_Read from '.sparse'
+static C_UInt32 GetSparseMode(SEXP Sparse)
+{
+	switch (Rf_asInteger(Sparse))
+	{
+		case 0:  return 0;
+		case 1:  return GDS_R_READ_ALLOW_SP_MATRIX;
+		case 2:  return GDS_R_READ_ALLOW_SVT_ARRAY;
+	}
+	Rf_error("'.sparse' must be TRUE, FALSE or 2L.");
+	return 0;
+}
+
 /// Read data from a node
 /** \param Node        [in] a GDS node
  *  \param Start       [in] the starting position
@@ -2305,7 +2318,8 @@ COREARRAY_DLL_EXPORT SEXP gdsDeleteAttr(SEXP Node, SEXP Name)
  *  \param Simplify    [in] convert to a vector if possible
  *  \param UseRaw      [in] if TRUE, use RAW if possible
  *  \param ValList     [in] a list of '.value' and '.substitute'
- *  \param Sparse      [in] if TRUE, return sparse matrix if possible
+ *  \param Sparse      [in] if TRUE, return sparse matrix if possible; if 2,
+ *                         return SVT_SparseArray if possible
 **/
 COREARRAY_DLL_EXPORT SEXP gdsObjReadData(SEXP Node, SEXP Start, SEXP Count,
 	SEXP Simplify, SEXP UseRaw, SEXP ValList, SEXP Sparse)
@@ -2324,9 +2338,7 @@ COREARRAY_DLL_EXPORT SEXP gdsObjReadData(SEXP Node, SEXP Start, SEXP Count,
 	if (use_raw_flag == NA_LOGICAL)
 		Rf_error("'.useraw' must be TRUE or FALSE.");
 
-	int use_sparse = Rf_asLogical(Sparse);
-	if (use_sparse == NA_LOGICAL)
-		Rf_error("'.sparse' must be TRUE or FALSE.");
+	const C_UInt32 sparse_mode = GetSparseMode(Sparse);
 
 	// GDS object
 	CdAbstractArray *Obj;
@@ -2383,7 +2395,7 @@ COREARRAY_DLL_EXPORT SEXP gdsObjReadData(SEXP Node, SEXP Start, SEXP Count,
 		rv_ans = GDS_R_Array_Read(Obj, pDS, pDL, NULL,
 			GDS_R_READ_DEFAULT_MODE |
 			(use_raw_flag ? GDS_R_READ_ALLOW_RAW_TYPE : 0) |
-			(use_sparse ? GDS_R_READ_ALLOW_SP_MATRIX : 0));
+			sparse_mode);
 		gdsDataFmt(rv_ans, Simplify, ValList);
 
 	COREARRAY_CATCH
@@ -2395,7 +2407,8 @@ COREARRAY_DLL_EXPORT SEXP gdsObjReadData(SEXP Node, SEXP Start, SEXP Count,
  *  \param Selection   [in] the logical variable of selection
  *  \param UseRaw      [in] if TRUE, use RAW if possible
  *  \param Index       [out]
- *  \param Sparse      [in] if TRUE, return sparse matrix if possible
+ *  \param Sparse      [in] if TRUE, return sparse matrix if possible; if 2,
+ *                         return SVT_SparseArray if possible
 **/
 COREARRAY_DLL_EXPORT SEXP gdsObjReadExData(SEXP Node, SEXP Selection,
 	SEXP UseRaw, SEXP Index, SEXP Sparse)
@@ -2404,9 +2417,7 @@ COREARRAY_DLL_EXPORT SEXP gdsObjReadExData(SEXP Node, SEXP Selection,
 	if (use_raw_flag == NA_LOGICAL)
 		Rf_error("'.useraw' must be TRUE or FALSE.");
 
-	int use_sparse = Rf_asLogical(Sparse);
-	if (use_sparse == NA_LOGICAL)
-		Rf_error("'.sparse' must be TRUE or FALSE.");
+	const C_UInt32 sparse_mode = GetSparseMode(Sparse);
 
 	COREARRAY_TRY
 
@@ -2539,7 +2550,7 @@ COREARRAY_DLL_EXPORT SEXP gdsObjReadExData(SEXP Node, SEXP Selection,
 		rv_ans = GDS_R_Array_Read(_Obj, NULL, NULL, &(SelList[0]),
 			GDS_R_READ_DEFAULT_MODE |
 			(use_raw_flag ? GDS_R_READ_ALLOW_RAW_TYPE : 0) |
-			(use_sparse ? GDS_R_READ_ALLOW_SP_MATRIX : 0));
+			sparse_mode);
 
 		// set the variable 'idx' in `readex.gdsn()`
 		if (!Rf_isNull(MatIdx))
@@ -2600,6 +2611,67 @@ COREARRAY_DLL_EXPORT SEXP gdsObjReadExData(SEXP Node, SEXP Selection,
 }
 
 
+COREARRAY_DLL_LOCAL void _GDS_DataFmt(SEXP Data, SEXP ValList, size_t st);
+
+/// replace the values in a tree of SVT_SparseArray, see CdReadSVT
+/** The columns may share a leaf after subsetting, so a new tree is returned. **/
+static SEXP SVT_DataFmt(SEXP Tree, int NDim, SEXPTYPE Type, SEXP ValList,
+	size_t st)
+{
+	if (Rf_isNull(Tree)) return R_NilValue;
+	if (NDim > 1)
+	{
+		const R_xlen_t n = XLENGTH(Tree);
+		SEXP rv = PROTECT(NEW_LIST(n));
+		bool empty = true;
+		for (R_xlen_t i=0; i < n; i++)
+		{
+			SEXP v = SVT_DataFmt(VECTOR_ELT(Tree, i), NDim-1, Type, ValList, st);
+			SET_VECTOR_ELT(rv, i, v);
+			if (!Rf_isNull(v)) empty = false;
+		}
+		UNPROTECT(1);
+		return empty ? R_NilValue : rv;
+	}
+
+	// a leaf: the values, or NULL if all of them are one
+	#define SVT_LEAF(FUNC, TYPE)    \
+		{ \
+			TYPE *p = FUNC(val); \
+			if (is_one) for (R_xlen_t i=0; i < n; i++) p[i] = 1; \
+			_GDS_DataFmt(val, ValList, st); \
+			for (R_xlen_t i=0; i < n; i++) \
+				if (p[i] != 0) { p[m] = p[i]; pI[m] = pI[i]; m++; } \
+		}
+	SEXP idx = PROTECT(Rf_duplicate(VECTOR_ELT(Tree, 1)));
+	const R_xlen_t n = XLENGTH(idx);
+	const bool is_one = Rf_isNull(VECTOR_ELT(Tree, 0));
+	SEXP val = PROTECT(is_one ? Rf_allocVector(Type, n) :
+		Rf_duplicate(VECTOR_ELT(Tree, 0)));
+	int *pI = INTEGER(idx);
+	R_xlen_t m = 0;  // the number of values which are not replaced by zero
+	switch (TYPEOF(val))
+	{
+		case INTSXP:  SVT_LEAF(INTEGER, int); break;
+		case LGLSXP:  SVT_LEAF(LOGICAL, int); break;
+		case REALSXP: SVT_LEAF(REAL, double); break;
+		case RAWSXP:  SVT_LEAF(RAW, Rbyte); break;
+		default:
+			Rf_error("Unknown type for replacing values.");
+	}
+	#undef SVT_LEAF
+	SEXP rv = R_NilValue;
+	if (m > 0)
+	{
+		rv = PROTECT(NEW_LIST(2));
+		SET_VECTOR_ELT(rv, 0, (m < n) ? Rf_lengthgets(val, m) : val);
+		SET_VECTOR_ELT(rv, 1, (m < n) ? Rf_lengthgets(idx, m) : idx);
+		UNPROTECT(1);
+	}
+	UNPROTECT(2);
+	return rv;
+}
+
 /// Reformat data
 /** \param Data        [in] the data returned from gdsObjReadExData etc
  *  \param ValList     [in] a list of '.value' and '.substitute'
@@ -2626,7 +2698,19 @@ COREARRAY_DLL_LOCAL void _GDS_DataFmt(SEXP Data, SEXP ValList, size_t st)
 		{
 			if (Rf_inherits(Data, "dgCMatrix"))
 				Data = GET_SLOT(Data, Rf_mkString("x"));
-			else
+			else if (Rf_inherits(Data, "SVT_SparseMatrix") ||
+				Rf_inherits(Data, "SVT_SparseArray"))
+			{
+				SEXP nm = Rf_install("SVT");
+				SEXPTYPE tp = Rf_str2type(CHAR(STRING_ELT(
+					GET_SLOT(Data, Rf_install("type")), 0)));
+				int ndim = Rf_length(GET_SLOT(Data, Rf_install("dim")));
+				SEXP v = PROTECT(SVT_DataFmt(GET_SLOT(Data, nm), ndim, tp,
+					ValList, st));
+				SET_SLOT(Data, nm, v);
+				UNPROTECT(nProtected + 1);
+				return;
+			} else
 				Rf_error("Unknown type for replacing values.");
 		}
 
@@ -2721,8 +2805,12 @@ COREARRAY_DLL_LOCAL void _GDS_DataFmt(SEXP Data, SEXP ValList, size_t st)
 **/
 COREARRAY_DLL_EXPORT SEXP gdsDataFmt(SEXP Data, SEXP Simplify, SEXP ValList)
 {
+	PROTECT(Data);
 	const char *s = CHAR(STRING_ELT(Simplify, 0));
-	if (strcmp(s, "auto") == 0)
+	if (Rf_isS4(Data))
+	{
+		// the dimension of a sparse matrix or array is kept
+	} else if (strcmp(s, "auto") == 0)
 	{
 		SEXP dim = Rf_getAttrib(Data, R_DimSymbol);
 		if (!Rf_isNull(dim))
@@ -2764,6 +2852,7 @@ COREARRAY_DLL_EXPORT SEXP gdsDataFmt(SEXP Data, SEXP Simplify, SEXP ValList)
 	}
 
 	_GDS_DataFmt(Data, ValList, 0);
+	UNPROTECT(1);
 	return Data;
 }
 

@@ -25,16 +25,29 @@ readex.gdsn(node, sel=NULL, simplify=c("auto", "none", "force"),
         \code{length(.value)}; if \code{length(.substitute)} =
         \code{length(.value)}, it is a mapping from \code{.value} to
         \code{.substitute}}
-    \item{.sparse}{only applicable for the sparse array nodes, if \code{TRUE}
-        and it is a vector or matrix, return a \code{Matrix::dgCMatrix} object}
+    \item{.sparse}{only applicable for the sparse array nodes: if \code{TRUE}
+        and it is a vector or matrix, return a \code{Matrix::dgCMatrix} object;
+        if \code{2L}, return a \code{SparseArray::SVT_SparseArray} object,
+        see details; if \code{FALSE}, return an ordinary vector or array}
 }
 \details{
     If \code{sel} is a list of numeric vectors, the internal method converts
 the numeric vectors to logical vectors first, extract data with logical
 vectors, and then call \code{\link{[}} to reorder or expend data.
+
+    \code{.sparse=2L} requires the Bioconductor package SparseArray, and the
+node can have any number of dimensions. The values have the same type as those
+of an ordinary array (integer, logical, raw or double), whereas a
+\code{dgCMatrix} object always stores real numbers. The dimensions are kept
+whatever \code{simplify} is. The package is loaded but not attached, please
+call \code{library(SparseArray)} to use its functions, e.g., \code{colSums()}.
+
+    An ordinary vector or array is returned if \code{.value} contains zero,
+since zeros are not stored in a sparse array.
 }
 \value{
-    Return an array.
+    Return an array; or a \code{dgCMatrix} or \code{SVT_SparseArray} object
+according to \code{.sparse}.
 }
 
 \author{Xiuwen Zheng}

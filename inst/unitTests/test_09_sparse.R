@@ -441,3 +441,128 @@ test.sparse.errors <- function()
 	}
 	closefn.gds(f)
 }
+
+
+# read a sparse array as a SVT_SparseArray object
+test.sparse.svt <- function()
+{
+	if (!requireNamespace("SparseArray", quietly=TRUE)) return(invisible())
+	verbose <- options("test.verbose")$test.verbose
+
+	on.exit({
+		try(closefn.gds(f), silent=TRUE)
+		unlink("test.gds", force=TRUE)
+	})
+
+	# compare with an ordinary array
+	chk <- function(x, y, msg)
+	{
+		checkTrue(is(x, "SVT_SparseArray"), paste(msg, "class"))
+		x <- as.array(x)
+		checkIdentical(typeof(x), typeof(y), paste(msg, "type"))
+		checkEquals(as.vector(x), as.vector(y), paste(msg, "values"))
+		if (length(dim(y)) > 0L)
+			checkIdentical(dim(x), dim(y), paste(msg, "dimension"))
+	}
+
+	set.seed(1000)
+	stype <- c(paste0("sp.", c("int8", "int16", "int32", "int64", "uint8",
+		"uint16", "uint32", "uint64", "real32", "real64", "real8", "real16u")),
+		"dSparseInt8", "dSparseInt32", "dSparseUInt16", "dSparseReal64")
+	for (st in stype)
+	{
+		if (verbose) cat("\n>>>> test.sparse.svt:", st, "<<<<\n")
+		f <- createfn.gds("test.gds")
+		for (dm in list(200L, c(40L, 30L), c(9L, 1L, 7L), c(5L, 4L, 3L, 6L)))
+		{
+			msg <- paste(st, length(dm), "dim")
+			v <- sample(c(0, 0, 0, 1, 2, 5), prod(dm), TRUE)
+			if (length(dm) > 1L)
+			{
+				v[seq_len(dm[1L])] <- 0  # no non-zero value in the first column
+				dim(v) <- dm
+			}
+			if (st %in% c("sp.real8", "sp.real16u"))
+				n <- add.gdsn(f, "x", v, storage=st, scale=0.5, replace=TRUE)
+			else
+				n <- add.gdsn(f, "x", v, storage=st, replace=TRUE)
+
+			# read all or a part of it
+			chk(read.gdsn(n, .sparse=2L),
+				read.gdsn(n, .sparse=FALSE, simplify="none"), msg)
+			chk(readex.gdsn(n, .sparse=2L),
+				read.gdsn(n, .sparse=FALSE, simplify="none"), msg)
+			chk(read.gdsn(n, .sparse=2L, .useraw=TRUE),
+				read.gdsn(n, .sparse=FALSE, .useraw=TRUE, simplify="none"),
+				paste(msg, "raw"))
+			i <- pmin(2L, dm)
+			chk(read.gdsn(n, start=i, count=rep(-1L, length(dm)), .sparse=2L),
+				read.gdsn(n, start=i, count=rep(-1L, length(dm)),
+					.sparse=FALSE, simplify="none"), paste(msg, "start"))
+
+			# selection
+			for (sel in list(
+				lapply(dm, function(k) sample(c(TRUE, rep_len(c(TRUE, FALSE), k-1L)))),
+				lapply(dm, function(k) sample.int(k, 6L, TRUE))))
+			{
+				chk(readex.gdsn(n, sel, .sparse=2L),
+					readex.gdsn(n, sel, .sparse=FALSE, simplify="none"),
+					paste(msg, "selection"))
+				# replace the values, and zeros should be left out
+				x <- readex.gdsn(n, sel, .sparse=2L, .value=1:2,
+					.substitute=c(2,0))
+				y <- readex.gdsn(n, sel, .sparse=FALSE, simplify="none",
+					.value=1:2, .substitute=c(2,0))
+				chk(x, y, paste(msg, "replace"))
+				checkEquals(SparseArray::nzcount(x), sum(y != 0),
+					paste(msg, "number of non-zero values"))
+			}
+		}
+		closefn.gds(f)
+	}
+
+	f <- createfn.gds("test.gds")
+	# the values are not stored if all of them are one
+	n <- add.gdsn(f, "one", matrix(c(0L,1L,1L,0L,2L,1L), 3L), storage="sp.int")
+	x <- read.gdsn(n, .sparse=2L)
+	checkIdentical(x@SVT, list(list(NULL, 1:2), list(2:1, 1:2)), "tree")
+	# the values of the columns are shared after subsetting
+	x <- readex.gdsn(n, list(NULL, c(2L,2L)), .sparse=2L, .value=c(1,2),
+		.substitute=c(2,3))
+	checkEquals(as.matrix(x), matrix(c(0L,3L,2L), 3L, 2L), "duplicated columns")
+	# missing values and logical values
+	n <- add.gdsn(f, "na", c(0L, NA, 3L, 0L), storage="sp.int32")
+	x <- read.gdsn(n, .sparse=2L)
+	checkIdentical(as.vector(x), c(0L, NA, 3L, 0L), "missing value")
+	x <- read.gdsn(n, .sparse=2L, .value=NA, .substitute=0)
+	checkEquals(SparseArray::nzcount(x), 1, "replace missing value")
+	n <- add.gdsn(f, "logical", c(0L, 1L, NA, 0L), storage="sp.int32")
+	put.attr.gdsn(n, "R.logical")
+	x <- read.gdsn(n, .sparse=2L)
+	checkIdentical(as.vector(x), c(FALSE, TRUE, NA, FALSE), "logical")
+	# no element, or no non-zero value
+	n <- add.gdsn(f, "empty", storage="sp.int32", valdim=c(4L, 0L))
+	checkIdentical(dim(read.gdsn(n, .sparse=2L)), c(4L, 0L), "no element")
+	append.gdsn(n, integer(8L))
+	x <- read.gdsn(n, .sparse=2L)
+	checkIdentical(dim(x), c(4L, 2L), "zeros")
+	checkTrue(is.null(x@SVT), "no non-zero value")
+	# 64-bit integers are converted to 32 bits, and may be zero
+	n <- add.gdsn(f, "real", c(1, 2^32, 2), storage="float64")
+	x <- add.gdsn(f, "int64", storage="sp.int64", valdim=0L)
+	append.gdsn(x, n)
+	y <- read.gdsn(x, .sparse=FALSE)
+	x <- read.gdsn(x, .sparse=2L)
+	checkIdentical(as.vector(x), as.vector(y), "64-bit integers")
+	checkEquals(SparseArray::nzcount(x), sum(y != 0), "64-bit non-zeros")
+	# not a sparse node, and zeros to be replaced
+	n <- add.gdsn(f, "dense", 1:6)
+	checkIdentical(read.gdsn(n, .sparse=2L), 1:6, "not a sparse node")
+	n <- index.gdsn(f, "one")
+	checkEquals(read.gdsn(n, .sparse=2L, .value=0, .substitute=9),
+		matrix(c(9L,1L,1L,9L,2L,1L), 3L), "replace zeros")
+	# invalid values
+	for (v in list(3L, -1L, NA))
+		checkException(read.gdsn(n, .sparse=v), "invalid .sparse", silent=TRUE)
+	closefn.gds(f)
+}

@@ -138,6 +138,9 @@ extern "C" {
 	#define GDS_R_READ_ALLOW_RAW_TYPE    0x01
 	/// the mode of R data allowing sparse matrix, used in GDS_R_Array_Read (requiring >= v1.23.6)
 	#define GDS_R_READ_ALLOW_SP_MATRIX   0x10
+	/// the mode of R data allowing SVT_SparseArray in the Bioconductor package
+	/// SparseArray, used in GDS_R_Array_Read (requiring >= v1.50.4)
+	#define GDS_R_READ_ALLOW_SVT_ARRAY   0x20
 
 
 

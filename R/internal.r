@@ -26,7 +26,13 @@ options(gds.verbose=TRUE)
     load_pkg_mat = quote(require("Matrix", quietly=TRUE)),
     new_sp_mat   = quote(new("dgCMatrix", x=x, i=i, p=p, Dim=dm)),
     gds_class_name = "gds.class",
-    gds_lst_name   = c("filename", "id", "ptr", "root", "readonly")
+    gds_lst_name   = c("filename", "id", "ptr", "root", "readonly"),
+    # the package is not attached; the layout of SVT_SparseArray is version 1
+    load_pkg_svt = quote(requireNamespace("SparseArray", quietly=TRUE) &&
+        isTRUE(try(methods::new("SVT_SparseArray")@.svt_version == 1L,
+            silent=TRUE))),
+    new_svt      = quote(methods::new(cl, type=tp, SVT=svt, dim=dm,
+        dimnames=nm, .svt_version=1L))
 )
 
 .onLoad <- function(lib, pkg)

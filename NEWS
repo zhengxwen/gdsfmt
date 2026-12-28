@@ -11,6 +11,12 @@ NEW FEATURES
       files, but the new nodes cannot be read by the previous versions; the
       existing nodes keep their format and can still be read and appended to
 
+    o `read.gdsn()` and `readex.gdsn()` with '.sparse=2L' return a sparse node
+      of any number of dimensions as a SVT_SparseArray object (Bioconductor
+      package SparseArray), with integers instead of real numbers if possible
+
+    o `GDS_R_READ_ALLOW_SVT_ARRAY` in R_GDS.h for `GDS_R_Array_Read()`
+
 
 CHANGES IN VERSION 1.50.3
 -------------------------
