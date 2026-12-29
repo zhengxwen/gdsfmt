@@ -196,6 +196,9 @@ BUG FIXES
 
     o appending data to a matrix without rows might crash R
 
+    o the last one to three values were truncated or wrong, when a real number
+      node was appended to an integer node, or read as integers in C/C++
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------

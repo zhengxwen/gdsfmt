@@ -362,7 +362,7 @@ namespace CoreArray
 				p[2] = DestT(round(s[2]));
 				p[3] = DestT(round(s[3]));
 			}
-			for (; n > 0; n--) *p++ = DestT(*s++);
+			for (; n > 0; n--) *p++ = DestT(round(*s++));
 			return p;
 		}
 		COREARRAY_INLINE static DestT *CvtSub(DestT *p, const SourceT *s, ssize_t n, const C_BOOL sel[])
@@ -376,7 +376,7 @@ namespace CoreArray
 				if (sel[3]) *p++ = DestT(round(s[3]));
 			}
 			for (; n > 0; n--, s++, sel++)
-				if (*sel) *p++ = DestT(round(*s++));
+				if (*sel) *p++ = DestT(round(*s));
 			return p;
 		}
 	};
