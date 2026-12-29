@@ -2103,8 +2103,8 @@ void CdArrayRead::Init(CdAbstractArray &vObj, int vMargin, C_SVType vSVType,
 		for (int i=vMargin+1; i < DCnt; i++)
 			_Margin_Buf_MinorSize *= _DCntValid[i];
 
-		// determine buffer
-		if (buf_if_need)
+		// determine buffer (no need if nothing is selected)
+		if (buf_if_need && (fMarginCount > 0))
 		{
 			// need a memory buffer to speed up
 			_Margin_Buf_IncCnt = ARRAY_READ_MEM_BUFFER_SIZE /
@@ -2161,7 +2161,7 @@ void CdArrayRead::AllocBuffer(C_Int64 buffer_size)
 		throw ErrArray("call CdArrayRead::Init first.");
 	}
 
-	if (fMargin > 0)
+	if ((fMargin > 0) && (fMarginCount > 0))
 	{
 		if (buffer_size < 0)
 			buffer_size = ARRAY_READ_MEM_BUFFER_SIZE;
@@ -2268,7 +2268,9 @@ void CdArrayRead::Read(void *Buffer)
 						_DCount[fMargin] = _Margin_Buf_Cnt;
 					}
 				} else {
+					// no margin buffer, read one by one
 					_Margin_Buf_Cnt = 1;
+					_DCount[fMargin] = 1;
 				}
 
 				// read sub data to margin buffer

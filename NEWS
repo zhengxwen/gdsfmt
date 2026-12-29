@@ -202,6 +202,12 @@ BUG FIXES
     o the C function `GDS_Array_ReadDataEx()` might fail on a variable-length
       string node, if no string was selected up to the end of the node
 
+    o `apply.gdsn(, selection=)` failed if nothing was selected in a dimension
+      other than 'margin', except when 'margin' was the last dimension
+
+    o the C function `GDS_ArrayRead_Read()` wrote beyond the output buffer when
+      reading without a margin buffer, unless 'Margin' was ZERO
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------
