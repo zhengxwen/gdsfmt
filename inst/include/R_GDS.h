@@ -73,8 +73,8 @@ extern "C" {
 
 	// ==================================================================
 
-	/// Version of R package gdsfmt: v1.50.3
-	#define GDSFMT_R_VERSION       0x013203
+	/// Version of R package gdsfmt: v1.50.4
+	#define GDSFMT_R_VERSION       0x013204
 
 
 	// [[ ********
