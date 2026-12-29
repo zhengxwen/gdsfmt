@@ -236,8 +236,8 @@ add.gdsn(node, name, val=NULL, storage=storage.mode(val), valdim=NULL,
         with the same index in the last dimension are stored together, as the
         indices of the ones, the indices of the zeros or all bits, whichever
         needs the fewest bytes. The number of these elements can not be changed
-        once there are data, and data can only be appended. It cannot be read
-        by gdsfmt before v1.50.5.
+        once there are data, and data can only be appended. See also
+        \code{\link{bitmask.gdsn}}. It cannot be read by gdsfmt before v1.50.5.
 }
 
 \value{
@@ -252,6 +252,7 @@ add.gdsn(node, name, val=NULL, storage=storage.mode(val), valdim=NULL,
 \author{Xiuwen Zheng}
 \seealso{
     \code{\link{addfile.gdsn}}, \code{\link{addfolder.gdsn}},
+    \code{\link{bitmask.gdsn}},
     \code{\link{compression.gdsn}}, \code{\link{index.gdsn}},
     \code{\link{read.gdsn}}, \code{\link{readex.gdsn}},
     \code{\link{write.gdsn}}, \code{\link{append.gdsn}}

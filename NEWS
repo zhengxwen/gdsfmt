@@ -7,6 +7,9 @@ NEW FEATURES
       column is stored as the indices of ones, the indices of zeros or all bits,
       whichever needs the fewest bytes
 
+    o `bitmask.gdsn()` finds the bits which are the same in most columns of a
+      "sp.bit1" matrix, and stores the columns relative to them
+
 
 CHANGES IN VERSION 1.50.4
 -------------------------

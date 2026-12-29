@@ -3606,6 +3606,68 @@ COREARRAY_DLL_EXPORT SEXP gdsIsSparse(SEXP Node)
 }
 
 
+/// Find the masks of a sparse bit matrix, and store the data relative to them
+/** \param Node        [in] a GDS node
+ *  \param MinRow      [in] a mask should save the bytes of at least MinRow
+ *                          dense rows
+ *  \return the number of masks
+**/
+COREARRAY_DLL_EXPORT SEXP gdsBitMask(SEXP Node, SEXP MinRow)
+{
+	const double min_row = Rf_asReal(MinRow);
+	COREARRAY_TRY
+
+		PdGDSObj Obj = GDS_R_SEXP2Obj(Node, FALSE);
+		CdSpBit1 *Mat = dynamic_cast<CdSpBit1*>(Obj);
+		if (!Mat)
+			throw ErrGDSFmt("The storage mode of 'node' should be \"sp.bit1\".");
+		// the compressed data can not be read in the writing mode
+		Mat->CloseWriter();
+
+		if (Mat->NumMask() <= 0)
+		{
+			vector<CdSpBit1::TMask> mask;
+			Mat->FindMask(min_row, mask);
+			if (!mask.empty())
+			{
+				CdGDSAbsFolder *Dir = Obj->Folder();
+				const UTF8String nm(Obj->Name());
+				UTF8String tmp;
+				for (int i=0; ; i++)
+				{
+					char s[32];
+					snprintf(s, sizeof(s), "~mask%d", i);
+					tmp = nm; tmp.append(s);
+					if (!Dir->ObjItemEx(tmp)) break;
+				}
+				// a new node with the masks, next to the old one
+				CdSpBit1 *New = static_cast<CdSpBit1*>(Mat->NewObject());
+				Dir->InsertObj(Dir->IndexObj(Obj) + 1, tmp, New);
+				try {
+					CdAbstractArray::TArrayDim dm;
+					Mat->GetDim(dm); dm[0] = 0;
+					New->ResetDim(dm, Mat->DimCnt());
+					New->AddMask(mask);
+					New->Assign(*Mat, true);
+				} catch (...) {
+					GDS_Node_Delete(New, TRUE);
+					throw;
+				}
+				// replace the old one
+				GDS_Node_Delete(Obj, TRUE);
+				New->SetName(nm);
+				SEXP N = PROTECT(GDS_R_Obj2SEXP(New));
+				GDS_R_Obj_SEXP2SEXP(Node, N);
+				UNPROTECT(1);
+				Mat = New;
+			}
+		}
+		rv_ans = Rf_ScalarInteger(Mat->NumMask());
+
+	COREARRAY_CATCH
+}
+
+
 /// Test whether a path exists or not
 COREARRAY_DLL_EXPORT SEXP gdsExistPath(SEXP Node, SEXP Path)
 {
@@ -4687,7 +4749,7 @@ COREARRAY_DLL_LOCAL void R_Init_RegCallMethods(DllInfo *info)
 		CALL(gdsIsElement, 2),          CALL(gdsLastErrGDS, 0),
 		CALL(gdsSystem, 0),             CALL(gdsDigest, 3),
 		CALL(gdsFmtSize, 1),            CALL(gdsSummary, 1),
-		CALL(gdsReopenGDS, 1),
+		CALL(gdsReopenGDS, 1),          CALL(gdsBitMask, 2),
 
 		{ NULL, NULL, 0 }
 	};

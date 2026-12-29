@@ -1287,6 +1287,17 @@ is.sparse.gdsn <- function(node)
 
 
 #############################################################
+# Find the masks of a sparse bit matrix
+#
+bitmask.gdsn <- function(node, min.row=64L)
+{
+    stopifnot(inherits(node, "gdsn.class"))
+    stopifnot(is.numeric(min.row), length(min.row)==1L, !is.na(min.row))
+    invisible(.Call(gdsBitMask, node, min.row))
+}
+
+
+#############################################################
 # Whether a path exists or not
 #
 exist.gdsn <- function(node, path)

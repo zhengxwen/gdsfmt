@@ -11,7 +11,7 @@ useDynLib(gdsfmt,
     gdsAssign, gdsCache, gdsMoveTo, gdsCopyTo, gdsIsElement, gdsIsSparse,
     gdsLastErrGDS, gdsFileSize, gdsNodeValid, gdsSystem, gdsGetFolder,
     gdsDigest, gdsFmtSize, gdsSummary, gdsUnloadNode, gdsReopenGDS,
-    gdsExistPath, gdsInitPkg
+    gdsExistPath, gdsInitPkg, gdsBitMask
 )
 
 # Export the following names
@@ -25,6 +25,7 @@ export(
     print.gds.class, print.gdsn.class, put.attr.gdsn, read.gdsn, readex.gdsn,
     readmode.gdsn, rename.gdsn, setdim.gdsn, showfile.gds, summarize.gdsn,
     sync.gds, system.gds, write.gdsn, unload.gdsn, exist.gdsn,
+    bitmask.gdsn,
     gdsRegisterCloudHandler, gdsUnregisterCloudHandler, gdsCloudHandlers
 )
 exportMethods(show, "$")
