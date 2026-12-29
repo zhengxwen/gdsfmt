@@ -1,3 +1,12 @@
+CHANGES IN VERSION 1.50.4
+-------------------------
+
+NEW FEATURES
+
+    o new C functions `GDS_ParNode_*()` in R_GDS.h for reading a GDS node with
+      multiple threads
+
+
 CHANGES IN VERSION 1.50.3
 -------------------------
 

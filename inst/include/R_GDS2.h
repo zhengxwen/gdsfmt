@@ -632,6 +632,53 @@ COREARRAY_DLL_LOCAL void GDS_Parallel_RunThreads(
 	(*func_Parallel_RunThreads)(Proc, Param, nThread);
 }
 
+typedef PdParNode (*Type_ParNode_Init)(PdAbstractArray, int);
+static Type_ParNode_Init func_ParNode_Init = NULL;
+COREARRAY_DLL_LOCAL PdParNode GDS_ParNode_Init(PdAbstractArray Obj, int nThread)
+{
+	return (*func_ParNode_Init)(Obj, nThread);
+}
+
+typedef void (*Type_ParNode_Free)(PdParNode);
+static Type_ParNode_Free func_ParNode_Free = NULL;
+COREARRAY_DLL_LOCAL void GDS_ParNode_Free(PdParNode Obj)
+{
+	(*func_ParNode_Free)(Obj);
+}
+
+typedef int (*Type_ParNode_NumThread)(PdParNode);
+static Type_ParNode_NumThread func_ParNode_NumThread = NULL;
+COREARRAY_DLL_LOCAL int GDS_ParNode_NumThread(PdParNode Obj)
+{
+	return (*func_ParNode_NumThread)(Obj);
+}
+
+typedef void (*Type_ParNode_Run)(PdParNode,
+	void (*)(PdAbstractArray, int, void*), void *);
+static Type_ParNode_Run func_ParNode_Run = NULL;
+COREARRAY_DLL_LOCAL void GDS_ParNode_Run(PdParNode Obj,
+	void (*Proc)(PdAbstractArray, int, void*), void *Param)
+{
+	(*func_ParNode_Run)(Obj, Proc, Param);
+}
+
+typedef void (*Type_ParNode_ReadDataEx)(PdParNode, const C_Int32 *,
+	const C_Int32 *, const C_BOOL *const [], void *, enum C_SVType);
+static Type_ParNode_ReadDataEx func_ParNode_ReadDataEx = NULL;
+COREARRAY_DLL_LOCAL void GDS_ParNode_ReadDataEx(PdParNode Obj,
+	const C_Int32 *Start, const C_Int32 *Length,
+	const C_BOOL *const Selection[], void *OutBuf, enum C_SVType OutSV)
+{
+	(*func_ParNode_ReadDataEx)(Obj, Start, Length, Selection, OutBuf, OutSV);
+}
+
+typedef C_Int64 (*Type_ParNode_SuggestLength)(PdParNode);
+static Type_ParNode_SuggestLength func_ParNode_SuggestLength = NULL;
+COREARRAY_DLL_LOCAL C_Int64 GDS_ParNode_SuggestLength(PdParNode Obj)
+{
+	return (*func_ParNode_SuggestLength)(Obj);
+}
+
 
 // ===========================================================================
 // functions for machine
@@ -813,6 +860,13 @@ void Init_GDS_Routines(void)
 	LOAD(func_Parallel_Suspend, "GDS_Parallel_Suspend");
 	LOAD(func_Parallel_WakeUp, "GDS_Parallel_WakeUp");
 	LOAD(func_Parallel_RunThreads, "GDS_Parallel_RunThreads");
+
+	LOAD(func_ParNode_Init, "GDS_ParNode_Init");
+	LOAD(func_ParNode_Free, "GDS_ParNode_Free");
+	LOAD(func_ParNode_NumThread, "GDS_ParNode_NumThread");
+	LOAD(func_ParNode_Run, "GDS_ParNode_Run");
+	LOAD(func_ParNode_ReadDataEx, "GDS_ParNode_ReadDataEx");
+	LOAD(func_ParNode_SuggestLength, "GDS_ParNode_SuggestLength");
 
 	LOAD(func_Mach_GetNumOfCores, "GDS_Mach_GetNumOfCores");
 	LOAD(func_Mach_GetCPULevelCache, "GDS_Mach_GetCPULevelCache");

@@ -73,8 +73,8 @@ extern "C" {
 
 	// ==================================================================
 
-	/// Version of R package gdsfmt: v1.50.3
-	#define GDSFMT_R_VERSION       0x013203
+	/// Version of R package gdsfmt: v1.50.4
+	#define GDSFMT_R_VERSION       0x013204
 
 
 	// [[ ********
@@ -389,6 +389,52 @@ extern "C" {
 	/// run the function with multiple threads
 	extern void GDS_Parallel_RunThreads(
 		void (*Proc)(PdThread, int, void*), void *Param, int nThread);
+
+
+
+	// ==================================================================
+	// Functions for reading a GDS node with multiple threads
+
+	/// a GDS node opened for each of the threads
+	typedef void* PdParNode;
+
+	/// open a GDS node for reading with nThread threads
+	/** The calling thread uses Obj, and each of the other threads has its own
+	 *  read-only handle of the file. There is only one thread, if the file is not
+	 *  opened read-only or is not a local file, or the compression method does not
+	 *  support random access. Obj should not be used by others in a reading, and
+	 *  its file should be closed after calling GDS_ParNode_Free. **/
+	extern PdParNode GDS_ParNode_Init(PdAbstractArray Obj, int nThread);
+	/// close the additional file handles
+	extern void GDS_ParNode_Free(PdParNode Obj);
+	/// return the number of threads including the calling thread, which could be
+	/// less than nThread in GDS_ParNode_Init
+	extern int GDS_ParNode_NumThread(PdParNode Obj);
+	/// call Proc in each thread with its own node, and wait for all of them
+	/** The first error is given after all threads finish.
+	 *  \param Proc        it is called with the node, the index of the thread
+	 *                     starting from ZERO (the calling thread) and Param; it
+	 *                     should not call any R function, and should read its
+	 *                     own node by GDS_Array_ReadData or GDS_Array_ReadDataEx,
+	 *                     not by GDS_ParNode_ReadDataEx, which uses the nodes of
+	 *                     all threads
+	**/
+	extern void GDS_ParNode_Run(PdParNode Obj,
+		void (*Proc)(PdAbstractArray, int, void*), void *Param);
+	/// read data with multiple threads, see GDS_Array_ReadDataEx
+	/** The data are divided along the first dimension in C, i.e., Start[0] and
+	 *  Length[0], which is the last dimension in R (e.g., the columns of a
+	 *  matrix). Each thread reads whole compressed blocks, and the blocks without
+	 *  any selected element are skipped. Fewer threads are used if there are not
+	 *  enough blocks, see GDS_ParNode_SuggestLength. **/
+	extern void GDS_ParNode_ReadDataEx(PdParNode Obj, const C_Int32 *Start,
+		const C_Int32 *Length, const C_BOOL *const Selection[], void *OutBuf,
+		enum C_SVType OutSV);
+	/// return a value of Length[0] in GDS_ParNode_ReadDataEx, which is enough for
+	/// all threads; or 0 if there is only one thread
+	/** Length[0] also counts the ones not selected in Selection[0], so a larger
+	 *  value should be used if only a few are selected. **/
+	extern C_Int64 GDS_ParNode_SuggestLength(PdParNode Obj);
 
 
 
