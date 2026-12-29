@@ -307,6 +307,47 @@ extern "C" {
 
 
 	// ==================================================================
+	// functions for the bit matrix, storage = "sp.bit1" (requiring >= v1.50.5)
+
+	/// a row of a bit matrix, a row consists of all elements with the same index
+	/// in the last dimension of R
+	/** The pointers are valid until the GDS node is read or changed again **/
+	typedef struct
+	{
+		/// NULL, or the packed bits with the lowest bit of a byte first; it is
+		/// padded with zeros and the number of bytes is a multiple of 8
+		const C_UInt8 *Bits;
+		/// if Bits is NULL, the indices of the ones (Flip=0) or the zeros
+		/// (Flip=1) in increasing order, starting from 0
+		const C_Int32 *Idx;
+		/// the number of indices in Idx
+		C_Int32 Num;
+		/// 1 if Idx has the indices of the zeros, 0 otherwise
+		C_BOOL Flip;
+	} TdGDSBitRow;
+
+	/// get the number of elements in a row, or 0 if it is not a bit matrix
+	extern C_Int64 GDS_BitRow_Size(PdGDSObj Obj);
+	/// read a row
+	/** \param Obj         GDS array object
+	 *  \param Row         the index of the row, starting from 0
+	 *  \param Out         the output row
+	**/
+	extern void GDS_BitRow_Read(PdAbstractArray Obj, C_Int64 Row,
+		TdGDSBitRow *Out);
+	/// append a row
+	/** \param Obj         GDS array object
+	 *  \param Idx         the indices of the ones (Flip=0) or the zeros (Flip=1)
+	 *                     in increasing order, starting from 0
+	 *  \param Num         the number of indices
+	 *  \param Flip        whether Idx has the indices of the zeros
+	**/
+	extern void GDS_BitRow_Append(PdAbstractArray Obj, const C_Int32 *Idx,
+		C_Int32 Num, C_BOOL Flip);
+
+
+
+	// ==================================================================
 	// TdIterator methods
 
 	/// get the start iterator

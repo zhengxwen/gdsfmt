@@ -397,6 +397,34 @@ COREARRAY_DLL_LOCAL void GDS_Array_AppendStrLen(PdAbstractArray Obj,
 }
 
 
+// ===========================================================================
+// functions for the bit matrix
+
+typedef C_Int64 (*Type_BitRow_Size)(PdGDSObj);
+static Type_BitRow_Size func_BitRow_Size = NULL;
+COREARRAY_DLL_LOCAL C_Int64 GDS_BitRow_Size(PdGDSObj Obj)
+{
+	return (*func_BitRow_Size)(Obj);
+}
+
+typedef void (*Type_BitRow_Read)(PdAbstractArray, C_Int64, TdGDSBitRow *);
+static Type_BitRow_Read func_BitRow_Read = NULL;
+COREARRAY_DLL_LOCAL void GDS_BitRow_Read(PdAbstractArray Obj, C_Int64 Row,
+	TdGDSBitRow *Out)
+{
+	(*func_BitRow_Read)(Obj, Row, Out);
+}
+
+typedef void (*Type_BitRow_Append)(PdAbstractArray, const C_Int32 *, C_Int32,
+	C_BOOL);
+static Type_BitRow_Append func_BitRow_Append = NULL;
+COREARRAY_DLL_LOCAL void GDS_BitRow_Append(PdAbstractArray Obj,
+	const C_Int32 *Idx, C_Int32 Num, C_BOOL Flip)
+{
+	(*func_BitRow_Append)(Obj, Idx, Num, Flip);
+}
+
+
 
 // ===========================================================================
 // functions for TdIterator
@@ -777,6 +805,10 @@ void Init_GDS_Routines(void)
 	LOAD(func_Array_AppendData, "GDS_Array_AppendData");
 	LOAD(func_Array_AppendString, "GDS_Array_AppendString");
 	LOAD(func_Array_AppendStrLen, "GDS_Array_AppendStrLen");
+
+	LOAD(func_BitRow_Size, "GDS_BitRow_Size");
+	LOAD(func_BitRow_Read, "GDS_BitRow_Read");
+	LOAD(func_BitRow_Append, "GDS_BitRow_Append");
 
 	LOAD(func_Iter_GetStart, "GDS_Iter_GetStart");
 	LOAD(func_Iter_GetEnd, "GDS_Iter_GetEnd");

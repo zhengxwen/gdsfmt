@@ -10,6 +10,9 @@ NEW FEATURES
     o `bitmask.gdsn()` finds the bits which are the same in most columns of a
       "sp.bit1" matrix, and stores the columns relative to them
 
+    o new C functions `GDS_BitRow_Size()`, `GDS_BitRow_Read()` and
+      `GDS_BitRow_Append()` in R_GDS.h for the "sp.bit1" matrix
+
 
 CHANGES IN VERSION 1.50.4
 -------------------------

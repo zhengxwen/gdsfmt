@@ -1944,6 +1944,39 @@ COREARRAY_DLL_EXPORT void GDS_Array_AppendStrLen(PdAbstractArray Obj,
 
 
 // ===========================================================================
+// Functions for the bit matrix
+
+static CdSpBit1 &GetBitMatrix(PdAbstractArray Obj)
+{
+	CdSpBit1 *p = dynamic_cast<CdSpBit1*>(Obj);
+	if (!p) throw ErrGDSFmt("The GDS node should be a sparse bit matrix.");
+	return *p;
+}
+
+COREARRAY_DLL_EXPORT C_Int64 GDS_BitRow_Size(PdGDSObj Obj)
+{
+	CdSpBit1 *p = dynamic_cast<CdSpBit1*>(Obj);
+	return p ? p->RowSize() : 0;
+}
+
+COREARRAY_DLL_EXPORT void GDS_BitRow_Read(PdAbstractArray Obj, C_Int64 Row,
+	TdGDSBitRow *Out)
+{
+	CdSpBit1::TRow r;
+	GetBitMatrix(Obj).ReadRow(Row, r);
+	Out->Bits = r.Bits; Out->Idx = r.Idx;
+	Out->Num = r.Num; Out->Flip = r.Flip;
+}
+
+COREARRAY_DLL_EXPORT void GDS_BitRow_Append(PdAbstractArray Obj,
+	const C_Int32 *Idx, C_Int32 Num, C_BOOL Flip)
+{
+	GetBitMatrix(Obj).AppendRow(Idx, Num, Flip != 0);
+}
+
+
+
+// ===========================================================================
 // Functions for CdContainer - CdIterator
 
 COREARRAY_DLL_EXPORT void GDS_Iter_GetStart(PdContainer Node, PdIterator Out)
@@ -2412,6 +2445,11 @@ void R_init_gdsfmt(DllInfo *info)
 	REG(GDS_Array_AppendData);
 	REG(GDS_Array_AppendString);
 	REG(GDS_Array_AppendStrLen);
+
+	// functions for the bit matrix
+	REG(GDS_BitRow_Size);
+	REG(GDS_BitRow_Read);
+	REG(GDS_BitRow_Append);
 
 	// functions for CdIterator
 	REG(GDS_Iter_GetStart);
