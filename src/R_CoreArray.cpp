@@ -178,11 +178,11 @@ class COREARRAY_DLL_LOCAL CdReadSVT
 public:
 	CdReadSVT(CdAbstractArray &obj, const C_Int32 *start, const C_Int32 *length,
 		const C_BOOL *const sel[], const C_Int32 *valid_cnt, SEXPTYPE type):
-		Start(start), Length(length), Sel(sel), ValidCnt(valid_cnt), Type(type)
+		Start(start), Length(length), Sel(sel), ValidCnt(valid_cnt), Type(type),
+		Last(obj.DimCnt() - 1), LeafSel(sel ? sel[Last] : NULL, length[Last])
 	{
 		Sp = dynamic_cast<CdSpExStruct*>(&obj);
 		if (!Sp) throw ErrGDSFmt("Unknown sparse array!");
-		Last = obj.DimCnt() - 1;
 		obj.GetDim(DLen);
 	}
 
@@ -195,7 +195,8 @@ private:
 	const C_BOOL *const *Sel;
 	const C_Int32 *ValidCnt;
 	SEXPTYPE Type;
-	int Last;  ///< the dimension varying fastest
+	const int Last;  ///< the dimension varying fastest
+	const CdSpSelection LeafSel;  ///< the selection in the last dimension
 	CdAbstractArray::TArrayDim DLen;
 	vector<int> Idx;
 	vector<C_Int32> ValI;
@@ -205,12 +206,9 @@ private:
 	SEXP ReadDim(int k, C_Int64 pos)
 	{
 		pos = pos * DLen[k] + Start[k];
-		const C_BOOL *s = Sel ? Sel[k] : NULL;
 		if (k == Last)
-		{
-			return (Type == REALSXP) ? ReadLeaf(pos, s, ValF) :
-				ReadLeaf(pos, s, ValI);
-		}
+			return (Type == REALSXP) ? ReadLeaf(pos, ValF) : ReadLeaf(pos, ValI);
+		const C_BOOL *s = Sel ? Sel[k] : NULL;
 		SEXP rv = R_NilValue;
 		PROTECT_INDEX pi;
 		PROTECT_WITH_INDEX(rv, &pi);
@@ -235,9 +233,9 @@ private:
 
 	/// read the elements next to each other in the file
 	template<typename TYPE>
-		SEXP ReadLeaf(C_Int64 pos, const C_BOOL *s, vector<TYPE> &val)
+		SEXP ReadLeaf(C_Int64 pos, vector<TYPE> &val)
 	{
-		Sp->SpReadRun(pos, Length[Last], s, Idx, val);
+		Sp->SpReadRun(pos, LeafSel, Idx, val);
 		// a 64-bit integer may be zero after the conversion to 32 bits
 		size_t n = 0;
 		bool all_one = true;

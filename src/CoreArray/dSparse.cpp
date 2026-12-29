@@ -101,6 +101,40 @@ using namespace CoreArray;
 
 static const char *VAR_INDEX = "INDEX";
 
+CdSpSelection::CdSpSelection(const C_BOOL *sel, int n)
+{
+	fStart = 0; fLength = (n > 0) ? n : 0;
+	if (sel)
+	{
+		// leave out both ends which are not selected
+		while (fLength > 0 && !sel[fLength-1]) fLength --;
+		while (fLength > 0 && !sel[fStart]) { fStart ++; fLength --; }
+		sel += fStart;
+		int i = 0;
+		while (i < fLength && sel[i]) i ++;
+		if (i < fLength)
+		{
+			fCount = 0;
+			fBlock.resize((size_t(fLength) + 63) / 64);
+			for (size_t k=0; k < fBlock.size(); k++)
+			{
+				TBlock &B = fBlock[k];
+				B.Bits = 0; B.Count = fCount;
+				const int st = int(k * 64);
+				const int m = (fLength - st < 64) ? (fLength - st) : 64;
+				for (int j=0; j < m; j++)
+				{
+					if (sel[st + j])
+						{ B.Bits |= C_UInt64(1) << j; fCount ++; }
+				}
+			}
+			return;
+		}
+	}
+	fCount = fLength;
+}
+
+
 CdSpExStruct::CdSpExStruct(int sz): SpElmSize(sz)
 {
 	fIndexingID = 0;

@@ -443,6 +443,68 @@ test.sparse.errors <- function()
 }
 
 
+# read the selected rows and columns of a sparse array
+test.sparse.selection <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	svt <- requireNamespace("SparseArray", quietly=TRUE)
+
+	on.exit({
+		try(closefn.gds(f), silent=TRUE)
+		unlink("test.gds", force=TRUE)
+	})
+
+	set.seed(1000)
+	f <- createfn.gds("test.gds")
+	for (st in c("sp.int8", "sp.int32", "sp.real64", "dSparseInt8", "dSparseReal64"))
+	{
+		if (verbose) cat("\n>>>> test.sparse.selection:", st, "<<<<\n")
+		for (nr in c(1L, 63L, 64L, 65L, 300L))
+		{
+			v <- matrix(rbinom(nr*20L, 1L, 0.2) * sample.int(9L, nr*20L, TRUE), nr)
+			v[, 5L] <- 0L; v[, 6L] <- 1L
+			n <- add.gdsn(f, "x", v, storage=st, compress="LZ4_RA",
+				closezip=TRUE, replace=TRUE)
+			a <- array(v, c(nr, 5L, 4L))
+			n3 <- add.gdsn(f, "x3", a, storage=st, replace=TRUE)
+			n1 <- add.gdsn(f, "x1", c(v), storage=st, replace=TRUE)
+
+			i <- seq_len(nr)
+			for (r in list(rep(TRUE, nr), rep(FALSE, nr), i==1L, i==nr, i!=1L,
+				i!=nr, i>nr/3 & i<nr/2, i%%2L==0L, i<=64L, i>=64L, i!=64L,
+				sample(c(TRUE, FALSE), nr, TRUE), runif(nr)<0.05))
+			{
+				msg <- paste(st, "nrow:", nr, "selected:", sum(r))
+				for (k in list(rep(TRUE, 20L), sample(c(TRUE, FALSE), 20L, TRUE)))
+				{
+					y <- v[r, k, drop=FALSE]
+					x <- readex.gdsn(n, list(r, k), simplify="none")
+					checkEquals(dim(x), dim(y), paste(msg, "dimension"))
+					checkEquals(as.vector(as.matrix(x)), as.vector(y), msg)
+					if (svt)
+					{
+						x <- readex.gdsn(n, list(r, k), .sparse=2L)
+						checkEquals(dim(x), dim(y), paste(msg, "SVT dimension"))
+						checkEquals(as.vector(x), as.vector(y), paste(msg, "SVT"))
+						checkEquals(SparseArray::nzcount(x), sum(y != 0),
+							paste(msg, "SVT number of non-zero values"))
+						s <- list(r, k[1:5], c(TRUE, FALSE, TRUE, TRUE))
+						x <- readex.gdsn(n3, s, .sparse=2L)
+						checkEquals(as.vector(x), as.vector(a[s[[1L]], s[[2L]],
+							s[[3L]], drop=FALSE]), paste(msg, "SVT 3 dimensions"))
+					}
+				}
+				# a vector
+				k <- rep(r, 20L)
+				x <- readex.gdsn(n1, list(k))
+				checkEquals(as.vector(as.matrix(x)), v[k], paste(msg, "vector"))
+			}
+		}
+	}
+	closefn.gds(f)
+}
+
+
 # read a sparse array as a SVT_SparseArray object
 test.sparse.svt <- function()
 {

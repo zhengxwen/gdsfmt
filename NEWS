@@ -17,6 +17,10 @@ NEW FEATURES
 
     o `GDS_R_READ_ALLOW_SVT_ARRAY` in R_GDS.h for `GDS_R_Array_Read()`
 
+UTILITIES
+
+    o faster `readex.gdsn()` on a sparse node with selected rows or columns
+
 
 CHANGES IN VERSION 1.50.3
 -------------------------

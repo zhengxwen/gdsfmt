@@ -631,6 +631,57 @@ namespace CoreArray
 	// Sparse integer/real number classes of GDS format
 	// =====================================================================
 
+	/// Selection of successive elements in a sparse array
+	/** It is prepared once for all runs of elements having the same selection,
+	 *  e.g., the columns of a matrix, so that only the elements stored in the
+	 *  file have to be looked up when a run is read.
+	**/
+	class COREARRAY_DLL_DEFAULT CdSpSelection
+	{
+	public:
+		/// constructor
+		/** \param sel    the selection of n elements, or NULL for all **/
+		CdSpSelection(const C_BOOL *sel, int n);
+
+		/// the first selected element
+		inline int Start() const { return fStart; }
+		/// the number of elements from the first to the last selected one
+		inline int Length() const { return fLength; }
+		/// the number of selected elements
+		inline int Count() const { return fCount; }
+
+		/// the index of element i among the selected ones, or -1 if not selected
+		/** i should be between the first and the last selected element. **/
+		inline int Index(int i) const
+		{
+			if (fBlock.empty()) return i - fStart;
+			i -= fStart;
+			const TBlock &B = fBlock[i >> 6];
+			const C_UInt64 bit = C_UInt64(1) << (i & 0x3F);
+			return (B.Bits & bit) ? B.Count + NumBit(B.Bits & (bit - 1)) : -1;
+		}
+
+	private:
+		/// 64 elements
+		struct TBlock
+		{
+			C_UInt64 Bits;  ///< bit i is set if the i-th element is selected
+			int Count;      ///< the number of selected elements before the block
+		};
+		int fStart, fLength, fCount;
+		vector<TBlock> fBlock;  ///< empty if all of fLength elements are selected
+
+		/// the number of bits set
+		inline static int NumBit(C_UInt64 v)
+		{
+			v -= (v >> 1) & 0x5555555555555555ULL;
+			v = (v & 0x3333333333333333ULL) + ((v >> 2) & 0x3333333333333333ULL);
+			v = (v + (v >> 4)) & 0x0F0F0F0F0F0F0F0FULL;
+			return int((v * 0x0101010101010101ULL) >> 56);
+		}
+	};
+
+
 	/// Extended sparse structure
 	class COREARRAY_DLL_DEFAULT CdSpExStruct
 	{
@@ -646,16 +697,16 @@ namespace CoreArray
 			vector<int> &out_i, vector<int> &out_p, vector<double> &out_x,
 			int &out_ncol, int &out_nrow) = 0;
 
-		/// read the non-zero values of cnt successive elements starting from st
-		/** \param sel    the selection of the elements, or NULL for all
+		/// read the non-zero values of successive elements starting from st
+		/** \param sel    the selection of the elements
 		 *  \param out_i  the indices of the values among the selected elements
 		 *  \param out_x  the values; a stored integer of more than 32 bits
 		 *                might be converted to zero
 		**/
-		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+		virtual void SpReadRun(C_Int64 st, const CdSpSelection &sel,
 			vector<int> &out_i, vector<C_Int32> &out_x) = 0;
-		/// read the non-zero values of cnt successive elements starting from st
-		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+		/// read the non-zero values of successive elements starting from st
+		virtual void SpReadRun(C_Int64 st, const CdSpSelection &sel,
 			vector<int> &out_i, vector<double> &out_x) = 0;
 
 	protected:
@@ -806,19 +857,15 @@ namespace CoreArray
 					SpWriteZero(this->fAllocator);
 					out_i.clear(); out_p.clear(); out_x.clear();
 					out_p.push_back(0);
+					const CdSpSelection sel(sel1, cnt1);
 					CdIterator I = this->IterBegin();
 					I.Ptr = st1;
-					read_sp(I, cnt1, sel1, out_i, out_x);
+					read_sp(I, sel, out_i, out_x);
 					// single column: its CSC pointer ends at the total number of
 					// non-zeros (was hard-coded to 1, dropping all but the first).
 					out_p.push_back((int)out_x.size());
 					out_ncol = 1;
-					out_nrow = cnt1;
-					if (sel1)
-					{
-						out_nrow = 0;
-						for (int i=0; i < cnt1; i++) if (sel1[i]) out_nrow++;
-					}
+					out_nrow = sel.Count();
 					break;
 				}
 			case 2:
@@ -826,6 +873,7 @@ namespace CoreArray
 					SpWriteZero(this->fAllocator);
 					out_i.clear(); out_p.clear(); out_x.clear();
 					out_p.push_back(0);
+					const CdSpSelection sel(sel2, cnt2);
 					CdIterator I = this->IterBegin();
 					for (int i1=0; i1 < cnt1; i1++)
 					{
@@ -833,17 +881,12 @@ namespace CoreArray
 						{
 							I.Ptr = C_Int64(this->fDimension[1].DimLen) *
 								(st1 + i1) + st2;
-							read_sp(I, cnt2, sel2, out_i, out_x);
+							read_sp(I, sel, out_i, out_x);
 							out_p.push_back(out_x.size());
 						}
 					}
 					out_ncol = out_p.size() - 1;
-					out_nrow = cnt2;
-					if (sel2)
-					{
-						out_nrow = 0;
-						for (int i=0; i < cnt2; i++) if (sel2[i]) out_nrow++;
-					}
+					out_nrow = sel.Count();
 					break;
 				}
 			default:
@@ -852,17 +895,17 @@ namespace CoreArray
 			}
 		}
 
-		/// read the non-zero values of cnt successive elements starting from st
-		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+		/// read the non-zero values of successive elements starting from st
+		virtual void SpReadRun(C_Int64 st, const CdSpSelection &sel,
 			vector<int> &out_i, vector<C_Int32> &out_x)
 		{
-			read_run(st, cnt, sel, out_i, out_x);
+			read_run(st, sel, out_i, out_x);
 		}
-		/// read the non-zero values of cnt successive elements starting from st
-		virtual void SpReadRun(C_Int64 st, int cnt, const C_BOOL *sel,
+		/// read the non-zero values of successive elements starting from st
+		virtual void SpReadRun(C_Int64 st, const CdSpSelection &sel,
 			vector<int> &out_i, vector<double> &out_x)
 		{
-			read_run(st, cnt, sel, out_i, out_x);
+			read_run(st, sel, out_i, out_x);
 		}
 
 		/// set the length of the specified dimension
@@ -934,26 +977,26 @@ namespace CoreArray
 			return fTotalStreamSize;
 		}
 
-		/// read data in a form of sparse structure
-		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+		/// read data in a form of sparse structure, the selection starts at I
+		virtual void read_sp(CdIterator &I, const CdSpSelection &sel,
 			vector<int> &out_i, vector<double> &out_x) = 0;
-		/// read data in a form of sparse structure
-		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+		/// read data in a form of sparse structure, the selection starts at I
+		virtual void read_sp(CdIterator &I, const CdSpSelection &sel,
 			vector<int> &out_i, vector<C_Int32> &out_x) = 0;
 
 	private:
 		/// SpReadRun() for each type in memory
 		template<typename MEM_TYPE>
-			void read_run(C_Int64 st, int cnt, const C_BOOL *sel,
+			void read_run(C_Int64 st, const CdSpSelection &sel,
 				vector<int> &out_i, vector<MEM_TYPE> &out_x)
 		{
-			if (st<0 || cnt<0 || cnt>this->fTotalCount-st)
+			if (st<0 || sel.Start()+sel.Length()>this->fTotalCount-st)
 				throw ErrContainer("Invalid input in SpReadRun()");
 			SpWriteZero(this->fAllocator);
 			out_i.clear(); out_x.clear();
 			CdIterator I = this->IterBegin();
 			I.Ptr = st;
-			read_sp(I, cnt, sel, out_i, out_x);
+			read_sp(I, sel, out_i, out_x);
 		}
 	};
 
@@ -1118,99 +1161,56 @@ namespace CoreArray
 		}
 
 		/// read data in a form of sparse structure
-		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+		virtual void read_sp(CdIterator &I, const CdSpSelection &sel,
 			vector<int> &out_i, vector<double> &out_x)
 		{
-			read_sp_val(I, n, sel, out_i, out_x);
+			read_sp_val(I, sel, out_i, out_x);
 		}
 		/// read data in a form of sparse structure
-		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+		virtual void read_sp(CdIterator &I, const CdSpSelection &sel,
 			vector<int> &out_i, vector<C_Int32> &out_x)
 		{
-			read_sp_val(I, n, sel, out_i, out_x);
+			read_sp_val(I, sel, out_i, out_x);
 		}
 
 	private:
 		/// read_sp() for each type in memory
 		template<typename MEM_TYPE>
-			void read_sp_val(CdIterator &I, int n, const C_BOOL *sel,
+			void read_sp_val(CdIterator &I, const CdSpSelection &sel,
 				vector<int> &out_i, vector<MEM_TYPE> &out_x)
 		{
-			if (n <= 0) return;
-			if (sel)
-			{
-				for (; n>0 && !*sel; n--, sel++) I.Ptr++;
-			}
-			int ii = 0;
+			if (sel.Length() <= 0) return;
+			const C_Int64 Base = I.Ptr;
+			I.Ptr += sel.Start();
+			const C_Int64 End = I.Ptr + sel.Length();
 			typename CdSpExStruct::TReadGuard Guard(*this);
 			this->SetStreamPos(I.Ptr);
 			BYTE_LE<CdAllocator> SS(this->fAllocator);
-			while (n > 0)
+			while (I.Ptr < End)
 			{
-				// get the skip count
-				ssize_t n_skip = 0;
-				if (sel)
-				{
-					const C_BOOL *base_sel = sel;
-					for (; n>0 && !*sel; n--) sel++;
-					n_skip = sel - base_sel;
-					if (n <= 0) { I.Ptr += n_skip; break; }
-				}
-				// skip
-				int sz = sizeof(C_UInt16);
-				C_Int64 nzero = -1;
-				while (n_skip > 0)
-				{
-					nzero = _INTERNAL::read_nzero(SS, sz);
-					if (nzero == 0)
-					{
-						// fCurIndex should be = I.Ptr
-						this->fCurStreamPosition += sz + sizeof(ElmTypeEx);
-						I.Allocator->SetPosition(this->fCurStreamPosition);
-						I.Ptr++; this->fCurIndex = I.Ptr;
-						nzero = -1; n_skip --;
-					} else {
-						C_Int64 m = nzero;
-						if (this->fCurIndex < I.Ptr) m -= I.Ptr - this->fCurIndex;
-						if (m > n_skip) m = n_skip;
-						I.Ptr += m; n_skip -= m;
-						if (I.Ptr - this->fCurIndex >= nzero)
-						{
-							this->fCurIndex = I.Ptr;
-							this->fCurStreamPosition += sz;
-							nzero = -1;
-						}
-					}
-				}
-				// read
-				if (nzero < 0)
-					nzero = _INTERNAL::read_nzero(SS, sz);
+				int sz;
+				const C_Int64 nzero = _INTERNAL::read_nzero(SS, sz);
 				if (nzero == 0)
 				{
-					// IT->fCurIndex should be = I.Ptr, *sel = TRUE
+					// fCurIndex should be = I.Ptr
 					ElmTypeEx Val; SS >> Val;
-					out_i.push_back(ii++);
-					out_x.push_back(VAL_CONVERT(MEM_TYPE, ElmTypeEx, Val));
-					if (sel) sel++;
-					this->fCurStreamPosition += sz + sizeof(Val);
-					I.Ptr++; this->fCurIndex = I.Ptr; n--;
-				} else {
-					C_Int64 m = nzero;
-					if (this->fCurIndex < I.Ptr) m -= I.Ptr - this->fCurIndex;
-					if (m > n) m = n;
-					I.Ptr += m; n -= m;
-					if (sel)
+					const int i = sel.Index(I.Ptr - Base);
+					if (i >= 0)
 					{
-						for (; m > 0; m--) if (*sel++) ii++;
-					} else
-						ii += m;
-					if (I.Ptr - this->fCurIndex >= nzero)
-					{
-						this->fCurIndex = I.Ptr;
-						this->fCurStreamPosition += sz;
+						out_i.push_back(i);
+						out_x.push_back(VAL_CONVERT(MEM_TYPE, ElmTypeEx, Val));
 					}
+					this->fCurStreamPosition += sz + sizeof(Val);
+					this->fCurIndex = ++I.Ptr;
+				} else {
+					// the zeros might start before I.Ptr
+					const C_Int64 k = this->fCurIndex + nzero;
+					if (k > End) break;
+					I.Ptr = this->fCurIndex = k;
+					this->fCurStreamPosition += sz;
 				}
 			}
+			I.Ptr = End;
 			Guard.Finished = true;
 		}
 	};
@@ -1428,37 +1428,32 @@ namespace CoreArray
 		}
 
 		/// read data in a form of sparse structure
-		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+		virtual void read_sp(CdIterator &I, const CdSpSelection &sel,
 			vector<int> &out_i, vector<double> &out_x)
 		{
-			read_sp_val(I, n, sel, out_i, out_x);
+			read_sp_val(I, sel, out_i, out_x);
 		}
 		/// read data in a form of sparse structure
-		virtual void read_sp(CdIterator &I, int n, const C_BOOL *sel,
+		virtual void read_sp(CdIterator &I, const CdSpSelection &sel,
 			vector<int> &out_i, vector<C_Int32> &out_x)
 		{
-			read_sp_val(I, n, sel, out_i, out_x);
+			read_sp_val(I, sel, out_i, out_x);
 		}
 
 	private:
 		/// read_sp() for each type in memory
 		template<typename MEM_TYPE>
-			void read_sp_val(CdIterator &I, int n, const C_BOOL *sel,
+			void read_sp_val(CdIterator &I, const CdSpSelection &sel,
 				vector<int> &out_i, vector<MEM_TYPE> &out_x)
 		{
-			if (sel)
-			{
-				// leave out both ends which are not selected
-				for (; n>0 && !*sel; n--, sel++) I.Ptr++;
-				for (; n>0 && !sel[n-1]; ) n--;
-			}
-			if (n <= 0) return;
+			if (sel.Length() <= 0) return;
+			const C_Int64 Base = I.Ptr;
+			I.Ptr += sel.Start();
+			const C_Int64 End = I.Ptr + sel.Length();
 			typename CdSpExStruct::TReadGuard Guard(*this);
 			this->SetStreamPos(I.Ptr);
 			const typename Codec::TParam prm(this);
 			BYTE_LE<CdAllocator> SS(this->fAllocator);
-			const C_Int64 Start = I.Ptr, End = I.Ptr + n;
-			int ii = 0;  // the row index in the output
 			while (I.Ptr < End)
 			{
 				int sz;
@@ -1466,22 +1461,14 @@ namespace CoreArray
 				const C_Int64 k = this->fCurIndex + _INTERNAL::SPV_ReadZero(SS, sz);
 				if (k >= End) break;
 				ElmTypeEx Val; SS >> Val;
-				bool flag = true;
-				if (sel)
+				if (!_INTERNAL::IS_ZERO(Val))
 				{
-					for (; I.Ptr < k; I.Ptr++)
-						if (sel[I.Ptr - Start]) ii ++;
-					flag = sel[k - Start];
-				} else
-					ii += k - I.Ptr;
-				if (flag)
-				{
-					if (!_INTERNAL::IS_ZERO(Val))
+					const int i = sel.Index(k - Base);
+					if (i >= 0)
 					{
-						out_i.push_back(ii);
+						out_i.push_back(i);
 						out_x.push_back(Codec::template Load<MEM_TYPE>(prm, Val));
 					}
-					ii ++;
 				}
 				I.Ptr = this->fCurIndex = k + 1;
 				this->fCurStreamPosition += sz + sizeof(Val);
