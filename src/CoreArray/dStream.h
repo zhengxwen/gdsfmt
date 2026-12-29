@@ -367,6 +367,12 @@ namespace CoreArray
 		/// Close() is never called; more data can be written afterwards
 		virtual void SyncData();
 
+		/// the number of the finished blocks which are compressed
+		/// independently, or -1 if there is no support of random access
+		virtual C_Int32 NumBlock() const { return -1; }
+		/// the size of the i-th finished block before the compression
+		virtual C_UInt32 BlockRawSize(C_Int32 i) const { return 0; }
+
 	protected:
 		CdStream *fStream;
 		SIZE64 fStreamPos, fStreamBase;
@@ -532,6 +538,13 @@ namespace CoreArray
 		/// even if DoneWriteStream() is never called
 		void SaveIndex();
 
+		/// the number of finalized blocks, or -1 if their sizes are unknown
+		COREARRAY_INLINE C_Int32 _NumBlock() const
+			{ return (fVersion == 0x11) ? fBlockNum : -1; }
+		/// the size of the i-th finalized block before the compression
+		COREARRAY_INLINE C_UInt32 _BlockRawSize(C_Int32 i) const
+			{ return fBlockInfoList[i] >> 32; }
+
 	protected:
 		/// the version number, 0x11 by default
 		C_UInt8 fVersion;
@@ -654,6 +667,8 @@ namespace CoreArray
 		 *  \param Count   the number of bytes, -1 for all data starting from Pos
 		**/
 		virtual void CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count);
+		virtual C_Int32 NumBlock() const { return _NumBlock(); }
+		virtual C_UInt32 BlockRawSize(C_Int32 i) const { return _BlockRawSize(i); }
 
 	protected:
 		ssize_t fBufferSize;
@@ -812,6 +827,8 @@ namespace CoreArray
 		 *  \param Count   the number of bytes, -1 for all data starting from Pos
 		**/
 		virtual void CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count);
+		virtual C_Int32 NumBlock() const { return _NumBlock(); }
+		virtual C_UInt32 BlockRawSize(C_Int32 i) const { return _BlockRawSize(i); }
 
 		ssize_t Pending() { return 0; }
 		COREARRAY_INLINE bool HaveClosed() const { return fHaveClosed; }
@@ -979,6 +996,8 @@ namespace CoreArray
 		 *  \param Count   the number of bytes, -1 for all data starting from Pos
 		**/
 		virtual void CopyFrom(CdStream &Source, SIZE64 Pos, SIZE64 Count);
+		virtual C_Int32 NumBlock() const { return _NumBlock(); }
+		virtual C_UInt32 BlockRawSize(C_Int32 i) const { return _BlockRawSize(i); }
 
 	protected:
 		ssize_t fBufferSize;
