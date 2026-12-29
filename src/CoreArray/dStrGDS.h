@@ -875,6 +875,7 @@ namespace CoreArray
 		{
 			if (n <= 0) return p;
 			for (; n>0 && !*sel; n--, sel++) I.Ptr += sizeof(TYPE);
+			if (n <= 0) return p;  // nothing is selected, I.Ptr may be the end
 			CdCString<TYPE> *IT = static_cast< CdCString<TYPE>* >(I.Handler);
 			IT->_Find_Position(I.Ptr / sizeof(TYPE));
 			I.Ptr += n * sizeof(TYPE);
@@ -1572,6 +1573,7 @@ namespace CoreArray
 		{
 			if (n <= 0) return p;
 			for (; n>0 && !*sel; n--, sel++) I.Ptr += sizeof(TYPE);
+			if (n <= 0) return p;  // nothing is selected, I.Ptr may be the end
 			CdString<TYPE> *IT = static_cast< CdString<TYPE>* >(I.Handler);
 			IT->_Find_Position(I.Ptr / sizeof(TYPE));
 			I.Ptr += n * sizeof(TYPE);
