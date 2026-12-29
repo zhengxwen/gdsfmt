@@ -1,3 +1,13 @@
+CHANGES IN VERSION 1.50.5
+-------------------------
+
+NEW FEATURES
+
+    o a new storage type "sp.bit1" in `add.gdsn()`: a matrix of bits, where each
+      column is stored as the indices of ones, the indices of zeros or all bits,
+      whichever needs the fewest bytes
+
+
 CHANGES IN VERSION 1.50.4
 -------------------------
 

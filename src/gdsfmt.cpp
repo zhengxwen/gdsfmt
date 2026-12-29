@@ -124,6 +124,8 @@ namespace gdsfmt
 			ClassMap["sp.uint32"] = TdTraits< TSpv<C_UInt32> >::StreamName();
 			ClassMap["sp.uint64"] = TdTraits< TSpv<C_UInt64> >::StreamName();
 
+			ClassMap["sp.bit1"] = TdTraits< TSpBit1 >::StreamName();
+
 			ClassMap["rle.int"]   = TdTraits< TRleInt32 >::StreamName();
 			ClassMap["rle.uint8"] = TdTraits< TRleUInt8 >::StreamName();
 			ClassMap["rle.int32"] = TdTraits< TRleInt32 >::StreamName();

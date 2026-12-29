@@ -56,6 +56,7 @@
 #include "dVLIntGDS.h"
 #include "dSparse.h"
 #include "dRleGDS.h"
+#include "dBitMat.h"
 
 
 namespace CoreArray

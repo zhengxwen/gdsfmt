@@ -17,6 +17,7 @@ SOURCES = \
 	CoreArray/dAny.cpp \
 	CoreArray/dBase.cpp \
 	CoreArray/dBitGDS.cpp \
+	CoreArray/dBitMat.cpp \
 	CoreArray/dEndian.cpp \
 	CoreArray/dFile.cpp \
 	CoreArray/dParallel.cpp \
@@ -55,6 +56,7 @@ OBJECTS = \
 	CoreArray/dAny.o \
 	CoreArray/dBase.o \
 	CoreArray/dBitGDS.o \
+	CoreArray/dBitMat.o \
 	CoreArray/dEndian.o \
 	CoreArray/dFile.o \
 	CoreArray/dParallel.o \

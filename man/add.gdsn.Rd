@@ -50,7 +50,8 @@ add.gdsn(node, name, val=NULL, storage=storage.mode(val), valdim=NULL,
             minimum of the signed integer is used to represent NaN;
             "sp.real8u", "sp.real16u": the same with an unsigned 8/16-bit
             integer, where the maximum of the unsigned integer is used to
-            represent NaN );
+            represent NaN;
+            "sp.bit1": a matrix of bits with sparse or dense columns );
         run-length encoded array ( "rle.uint8", "rle.int"(="rle.int32"),
             "rle.int32", "rle.int64", "rle.float"(="rle.float32"),
             "rle.float32", "rle.real"(="rle.float64"),
@@ -229,6 +230,14 @@ add.gdsn(node, name, val=NULL, storage=storage.mode(val), valdim=NULL,
         \code{"dSparseUInt8"}, \code{"dSparseUInt16"}, \code{"dSparseUInt32"},
         \code{"dSparseUInt64"}, \code{"dSparseReal32"} or
         \code{"dSparseReal64"}.
+
+        \code{storage = "sp.bit1"} is for a matrix or an array of bits which has
+        a large number of rows, e.g., genotypes of many samples: all elements
+        with the same index in the last dimension are stored together, as the
+        indices of the ones, the indices of the zeros or all bits, whichever
+        needs the fewest bytes. The number of these elements can not be changed
+        once there are data, and data can only be appended. It cannot be read
+        by gdsfmt before v1.50.5.
 }
 
 \value{

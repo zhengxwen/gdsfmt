@@ -60,6 +60,7 @@ namespace CoreArray
 	extern COREARRAY_DLL_LOCAL void RegisterClass_String();
 	extern COREARRAY_DLL_LOCAL void RegisterClass_Sparse();
 	extern COREARRAY_DLL_LOCAL void RegisterClass_RLE();
+	extern COREARRAY_DLL_LOCAL void RegisterClass_BitMat();
 
 
 	COREARRAY_DLL_DEFAULT void RegisterClass()
@@ -102,6 +103,9 @@ namespace CoreArray
 
 		// run-length encoded array
 		RegisterClass_RLE();
+
+		// bit matrix with sparse or dense rows
+		RegisterClass_BitMat();
 
 		// fixed-length strings
 		// variable-length null-terminated strings
