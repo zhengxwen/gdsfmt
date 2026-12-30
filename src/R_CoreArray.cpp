@@ -2047,7 +2047,8 @@ public:
 	CdParNode(PdAbstractArray Obj, int nThread)
 	{
 		fNodes.push_back(Obj);
-		if (nThread <= 1 || !CanOpenAgain() || !AddNode()) return;
+		if (nThread <= 1 || !CanOpenAgain() || !SaveNode() || !AddNode())
+			return;
 		// list the blocks with the new handle, so Obj is not changed
 		LoadBlocks(*fNodes.back());
 		if (fBlockEnd.size() > 1)
@@ -2160,13 +2161,12 @@ private:
 	{
 		CdAbstractArray &Obj = *fNodes[0];
 		CdGDSFile *file = Obj.GDSFile();
-		// a file opened for writing could have data not saved yet
-		if (!file || !file->ReadOnly()) return false;
+		if (!file) return false;
 		if (file->FileName().empty())
 		{
 			// no file name if it is opened via a callback stream
 			CdCallbackStream *s = GetCallbackStream(*file);
-			if (!s || !s->CanClone()) return false;
+			if (!s || !s->CanClone() || !file->ReadOnly()) return false;
 		}
 		if ((Obj.DimCnt() <= 0) || (Obj.TotalCount() <= 0))
 			return false;
@@ -2178,6 +2178,28 @@ private:
 			return (s.size() > 3) && (s.compare(s.size()-3, 3, "_ra") == 0);
 		}
 		return true;
+	}
+
+	/// save what is not in a file opened for writing yet, so the other handles
+	/// get the same node; return false if the node is still in writing mode
+	bool SaveNode()
+	{
+		CdAbstractArray &Obj = *fNodes[0];
+		if (Obj.GDSFile()->ReadOnly()) return true;
+		try {
+			CdAllocArray *Array = dynamic_cast<CdAllocArray*>(&Obj);
+			CdBufStream *buf = Array ? Array->Allocator().BufStream() : NULL;
+			if (buf && Obj.PipeInfo() && Obj.PipeInfo()->WriteMode(*buf))
+				return false;
+			// the folders from the root, and the node; not SyncFile(), which
+			// ends a compressed block of each node in writing mode
+			vector<CdGDSObj*> lst;
+			for (CdGDSObj *p=&Obj; p; p=p->Folder()) lst.push_back(p);
+			for (size_t i=lst.size(); i > 0; i--) lst[i-1]->Synchronize();
+			return true;
+		}
+		catch (...) { }
+		return false;
 	}
 
 	/// open the file again, return false if it fails

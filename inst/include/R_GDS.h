@@ -413,10 +413,15 @@ extern "C" {
 	/// open a GDS node for reading with nThread threads
 	/** The calling thread uses Obj, and each of the other threads has its own
 	 *  read-only handle of the file. There is only one thread, if the file is not
-	 *  opened read-only or is not a local file (see GDS_File_SetCallbackClone for
-	 *  a file opened by GDS_File_Open_Callback), or the compression method does
-	 *  not support random access. Obj should not be used by others in a reading,
-	 *  and its file should be closed after calling GDS_ParNode_Free. **/
+	 *  a local file (see GDS_File_SetCallbackClone for a file opened by
+	 *  GDS_File_Open_Callback), or the compression method does not support random
+	 *  access, or the compressed data are still in writing mode. Obj should not
+	 *  be used by others in a reading, and its file should be closed after
+	 *  calling GDS_ParNode_Free.
+	 *  If the file is opened for writing, the changes of Obj are saved first, and
+	 *  Obj should not be changed before calling GDS_ParNode_Free; the other nodes
+	 *  can be. On Windows, there is only one thread for such a file, which can
+	 *  not be opened again. **/
 	extern PdParNode GDS_ParNode_Init(PdAbstractArray Obj, int nThread);
 	/// close the additional file handles
 	extern void GDS_ParNode_Free(PdParNode Obj);
