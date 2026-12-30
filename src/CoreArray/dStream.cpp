@@ -1524,13 +1524,17 @@ ssize_t CdZDecoder_RA::Read(void *Buffer, ssize_t Count)
 
 	C_UInt8 *pBuf = (C_UInt8*)Buffer;
 	ssize_t OldCount = Count;
+	C_UInt8 Extra;  // the output after the end of a damaged block
 
 	while (Count > 0)
 	{
 		fZStream.next_out = (Bytef*)pBuf;
 		int ZResult = Z_OK;
 
-		while ((Count>0) && (ZResult!=Z_STREAM_END))
+		// when all data in the block have been read, also check the end of the
+		// block, since the next reading might not start from here
+		while ((ZResult != Z_STREAM_END) &&
+			((Count > 0) || ((fCurPosition-fCB_UZStart) == fCB_UZSize)))
 		{
 			if (fZStream.avail_in <= 0)
 			{
@@ -1541,7 +1545,7 @@ ssize_t CdZDecoder_RA::Read(void *Buffer, ssize_t Count)
 				{
 					fStream->SetPosition(fStreamPos);
 					fZStream.avail_in = fStream->Read(fBuffer, s);
-					if (fZStream.avail_in <= 0)
+					if ((fZStream.avail_in <= 0) && (Count > 0))
 						return OldCount - Count;
 
 					fStreamPos += fZStream.avail_in;
@@ -1550,13 +1554,18 @@ ssize_t CdZDecoder_RA::Read(void *Buffer, ssize_t Count)
 			}
 
 			const bool no_input = (fZStream.avail_in <= 0);
-			fZStream.avail_out = Count;
+			const ssize_t n_out = (Count > 0) ? Count : 1;
+			if (Count <= 0) fZStream.next_out = (Bytef*)&Extra;
+			fZStream.avail_out = n_out;
 			ZResult = ZCheck(inflate(&fZStream, Z_NO_FLUSH));
 
-			ssize_t L = Count - fZStream.avail_out;
+			ssize_t L = n_out - fZStream.avail_out;
 			// the compressed data are used up before the end of a damaged block
 			if (no_input && (L <= 0) && (ZResult != Z_STREAM_END))
-				return OldCount - Count;
+			{
+				if (Count > 0) return OldCount - Count;
+				throw EZLibError(ERR_ZRA_BLOCK_LEN);
+			}
 			fCurPosition += L;
 			Count -= L;
 			pBuf += L;
@@ -3007,12 +3016,16 @@ ssize_t CdXZDecoder_RA::Read(void *Buffer, ssize_t Count)
 
 	ssize_t OriCount = Count;
 	C_UInt8 *pBuffer = (C_UInt8 *)Buffer;
+	C_UInt8 Extra;  // the output after the end of a damaged block
 
 	while (Count > 0)
 	{
 		lzma_ret ret = LZMA_OK;
 
-		while ((Count > 0) && (ret != LZMA_STREAM_END))
+		// when all data in the block have been read, also check the end of the
+		// block (e.g., CRC), since the next reading might not start from here
+		while ((ret != LZMA_STREAM_END) &&
+			((Count > 0) || ((fCurPosition-fCB_UZStart) == fCB_UZSize)))
 		{
 			if (fXZStream.avail_in <= 0)
 			{
@@ -3022,18 +3035,22 @@ ssize_t CdXZDecoder_RA::Read(void *Buffer, ssize_t Count)
 				if (n < 0) n = 0;
 				fXZStream.avail_in = fStream->Read(fBuffer, n);
 				if (fXZStream.avail_in <= 0)
-					return OriCount - Count;
+				{
+					if (Count > 0) return OriCount - Count;
+					throw EXZError(ERR_XZ_RA_BLOCK_LEN);
+				}
 				fStreamPos += fXZStream.avail_in;
 				fXZStream.next_in = fBuffer;
 			}
 
-			fXZStream.avail_out = Count;
-			fXZStream.next_out = pBuffer;
+			const ssize_t n_out = (Count > 0) ? Count : 1;
+			fXZStream.avail_out = n_out;
+			fXZStream.next_out = (Count > 0) ? pBuffer : &Extra;
 			ret = lzma_code(&fXZStream, LZMA_RUN);
 			if (ret != LZMA_STREAM_END)
 				XZCheck(ret);
 
-			ssize_t n = Count - fXZStream.avail_out;
+			ssize_t n = n_out - fXZStream.avail_out;
 			fCurPosition += n;
 			pBuffer += n;
 			Count -= n;

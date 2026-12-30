@@ -208,6 +208,11 @@ BUG FIXES
     o the C function `GDS_ArrayRead_Read()` wrote beyond the output buffer when
       reading without a margin buffer, unless 'Margin' was ZERO
 
+    o reading a damaged "ZIP_RA" or "LZMA_RA" node might return incorrect values
+      without an error, if the reading stopped exactly at the end of a
+      compressed block (e.g., the last one), since the end of the block was not
+      checked
+
 
 CHANGES IN VERSION 1.50.2
 -------------------------
