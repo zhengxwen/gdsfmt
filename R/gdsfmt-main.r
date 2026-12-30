@@ -528,11 +528,14 @@ delete.attr.gdsn <- function(node, name)
 # Modify the data compression mode of data field
 #
 compression.gdsn <- function(node,
-    compress=c("", "ZIP", "ZIP_RA", "LZMA", "LZMA_RA", "LZ4", "LZ4_RA"))
+    compress=c("", "ZIP", "ZIP_RA", "LZMA", "LZMA_RA", "LZ4", "LZ4_RA"),
+    nthread=1L)
 {
     stopifnot(inherits(node, "gdsn.class"))
     stopifnot(is.character(compress), length(compress)>0L)
-    .Call(gdsObjCompress, node, compress[1L])
+    stopifnot(is.numeric(nthread), length(nthread)==1L, is.finite(nthread),
+        nthread >= 1L)
+    .Call(gdsObjCompress, node, compress[1L], as.integer(nthread))
     return(node)
 }
 

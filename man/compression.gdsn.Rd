@@ -7,7 +7,8 @@
 
 \usage{
 compression.gdsn(node,
-    compress=c("", "ZIP", "ZIP_RA", "LZMA", "LZMA_RA", "LZ4", "LZ4_RA"))
+    compress=c("", "ZIP", "ZIP_RA", "LZMA", "LZMA_RA", "LZ4", "LZ4_RA"),
+    nthread=1L)
 }
 \arguments{
     \item{node}{an object of class \code{\link{gdsn.class}}, a GDS node}
@@ -21,11 +22,22 @@ compression.gdsn(node,
         "LZMA.def", "LZMA.max", "LZMA_RA", "LZMA_RA.fast", "LZMA_RA.def",
         "LZMA_RA.max" (lzma compression/decompression algorithm).
         See details}
+    \item{nthread}{the number of threads, see details}
 }
 \details{
     If a compressed node is still in writing mode, the writing is finished
 first (see \code{\link{readmode.gdsn}}). The node is not changed if there is an
 error, e.g., an invalid compression method.
+
+    With \code{nthread > 1}, multiple threads are used if the new compression
+method supports random access (e.g., "ZIP_RA"), and the current data are not
+compressed or can also be accessed randomly. One thread is used if there are
+not enough data (e.g., less than 8MB before compression with the default block
+size), or for "LZMA_RA.ultra" and "LZMA_RA.ultra_max". The data are the same,
+but the compressed data and their size are slightly different from
+\code{nthread=1}; they do not depend on the number of threads if it is more
+than one. Each thread needs its own memory, e.g., about 93MB for "LZMA_RA" and
+673MB for "LZMA_RA.max".
 
     Z compression algorithm (\url{http://www.zlib.net}) can be used to
 deflate the data stored in the GDS file. "ZIP" option is equivalent

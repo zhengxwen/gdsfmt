@@ -3366,16 +3366,21 @@ COREARRAY_DLL_EXPORT SEXP gdsObjSetDim(SEXP Node, SEXP DLen, SEXP Permute)
 /// Set a new compression mode
 /** \param Node        [in] a GDS node
  *  \param Compress    [in] the compression mode
+ *  \param NThread     [in] the number of threads
 **/
-COREARRAY_DLL_EXPORT SEXP gdsObjCompress(SEXP Node, SEXP Compress)
+COREARRAY_DLL_EXPORT SEXP gdsObjCompress(SEXP Node, SEXP Compress, SEXP NThread)
 {
 	const char *cp = CHAR(STRING_ELT(Compress, 0));
+	const int nthread = Rf_asInteger(NThread);
 
 	COREARRAY_TRY
 
 		PdGDSObj Obj = GDS_R_SEXP2Obj(Node, FALSE);
 
-		if (dynamic_cast<CdContainer*>(Obj))
+		if (dynamic_cast<CdAllocArray*>(Obj))
+		{
+			static_cast<CdAllocArray*>(Obj)->SetPackedMode(cp, nthread);
+		} else if (dynamic_cast<CdContainer*>(Obj))
 		{
 			static_cast<CdContainer*>(Obj)->SetPackedMode(cp);
 		} else if (dynamic_cast<CdGDSStreamContainer*>(Obj))
@@ -4672,7 +4677,7 @@ COREARRAY_DLL_LOCAL void R_Init_RegCallMethods(DllInfo *info)
 		CALL(gdsPutAttr, 3),            CALL(gdsPutAttr2, 2),
 		CALL(gdsGetAttr, 1),            CALL(gdsDeleteAttr, 2),
 
-		CALL(gdsObjCompress, 2),        CALL(gdsObjCompressClose, 1),
+		CALL(gdsObjCompress, 3),        CALL(gdsObjCompressClose, 1),
 		CALL(gdsObjSetDim, 3),
 		CALL(gdsObjAppend, 3),          CALL(gdsObjAppend2, 3),
 		CALL(gdsObjReadData, 7),        CALL(gdsObjReadExData, 5),

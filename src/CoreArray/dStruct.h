@@ -548,6 +548,9 @@ namespace CoreArray
         virtual void CloseWriter();
 
 		virtual void SetPackedMode(const char *Mode);
+		/// compress the data with up to nThread threads, if the compression
+		/// method supports random access and there are enough data
+		void SetPackedMode(const char *Mode, int nThread);
 
 		/// append new data
 		virtual const void *Append(const void *Buffer, ssize_t Cnt, C_SVType InSV);

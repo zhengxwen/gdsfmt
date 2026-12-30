@@ -9,6 +9,9 @@ NEW FEATURES
     o new C function `GDS_File_SetCallbackClone()` in R_GDS.h, which allows
       multiple threads for a file opened by `GDS_File_Open_Callback()`
 
+    o new argument 'nthread' in `compression.gdsn()` for compressing the data
+      with multiple threads
+
     o new storage types "sp.real8", "sp.real8u", "sp.real16" and "sp.real16u":
       sparse arrays of packed real numbers, stored as 8-bit or 16-bit integers
       with a user-defined 'scale' and without an offset
