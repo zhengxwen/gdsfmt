@@ -169,6 +169,115 @@ using namespace CoreArray::Parallel;
 using namespace gdsfmt;
 
 
+/// read a sparse array to the tree used by SparseArray::SVT_SparseArray
+/** The tree has a level of lists for each dimension except the first one in R.
+ *  A leaf is a list of the non-zero values and their indices starting from
+ *  zero, where the values are NULL if all of them are one. A leaf or a list is
+ *  NULL if it has no non-zero value.
+**/
+class COREARRAY_DLL_LOCAL CdReadSVT
+{
+public:
+	CdReadSVT(CdAbstractArray &obj, const C_Int32 *start, const C_Int32 *length,
+		const C_BOOL *const sel[], const C_Int32 *valid_cnt, SEXPTYPE type):
+		Start(start), Length(length), Sel(sel), ValidCnt(valid_cnt), Type(type),
+		Last(obj.DimCnt() - 1), LeafSel(sel ? sel[Last] : NULL, length[Last])
+	{
+		Sp = dynamic_cast<CdSpExStruct*>(&obj);
+		if (!Sp) throw ErrGDSFmt("Unknown sparse array!");
+		obj.GetDim(DLen);
+	}
+
+	/// return the tree or NULL
+	SEXP Read() { return ReadDim(0, 0); }
+
+private:
+	CdSpExStruct *Sp;
+	const C_Int32 *Start, *Length;
+	const C_BOOL *const *Sel;
+	const C_Int32 *ValidCnt;
+	SEXPTYPE Type;
+	const int Last;  ///< the dimension varying fastest
+	const CdSpSelection LeafSel;  ///< the selection in the last dimension
+	CdAbstractArray::TArrayDim DLen;
+	vector<int> Idx;
+	vector<C_Int32> ValI;
+	vector<double> ValF;
+
+	/// read the k-th dimension, given the position in the dimensions before it
+	SEXP ReadDim(int k, C_Int64 pos)
+	{
+		pos = pos * DLen[k] + Start[k];
+		if (k == Last)
+			return (Type == REALSXP) ? ReadLeaf(pos, ValF) : ReadLeaf(pos, ValI);
+		const C_BOOL *s = Sel ? Sel[k] : NULL;
+		SEXP rv = R_NilValue;
+		PROTECT_INDEX pi;
+		PROTECT_WITH_INDEX(rv, &pi);
+		int j = 0;
+		for (int i=0; i < Length[k]; i++)
+		{
+			if (s && !s[i]) continue;
+			SEXP v = ReadDim(k+1, pos + i);
+			if (v != R_NilValue)
+			{
+				PROTECT(v);
+				if (rv == R_NilValue)
+					REPROTECT(rv = Rf_allocVector(VECSXP, ValidCnt[k]), pi);
+				SET_VECTOR_ELT(rv, j, v);
+				UNPROTECT(1);
+			}
+			j ++;
+		}
+		UNPROTECT(1);
+		return rv;
+	}
+
+	/// read the elements next to each other in the file
+	template<typename TYPE>
+		SEXP ReadLeaf(C_Int64 pos, vector<TYPE> &val)
+	{
+		Sp->SpReadRun(pos, LeafSel, Idx, val);
+		// a 64-bit integer may be zero after the conversion to 32 bits
+		size_t n = 0;
+		bool all_one = true;
+		for (size_t i=0; i < val.size(); i++)
+		{
+			if (val[i] != 0)
+			{
+				if (val[i] != 1) all_one = false;
+				val[n] = val[i]; Idx[n] = Idx[i];
+				n ++;
+			}
+		}
+		if (n <= 0) return R_NilValue;
+		// output
+		SEXP rv = PROTECT(Rf_allocVector(VECSXP, 2));
+		if (!all_one)
+		{
+			SEXP v = Rf_allocVector(Type, n);
+			SET_VECTOR_ELT(rv, 0, v);
+			switch (Type)
+			{
+			case REALSXP:
+				ValCvtArray(REAL(v), &val[0], n); break;
+			case INTSXP:
+				ValCvtArray(INTEGER(v), &val[0], n); break;
+			case LGLSXP:
+				ValCvtArray(LOGICAL(v), &val[0], n); break;
+			default:
+				for (size_t i=0; i < n; i++) RAW(v)[i] = (Rbyte)(int)val[i];
+			}
+		}
+		SEXP v = Rf_allocVector(INTSXP, n);
+		SET_VECTOR_ELT(rv, 1, v);
+		memcpy(INTEGER(v), &Idx[0], sizeof(int)*n);
+		UNPROTECT(1);
+		return rv;
+	}
+};
+
+
 extern "C"
 {
 
@@ -176,6 +285,7 @@ extern "C"
 // Internal
 
 static bool flag_init_Matrix = false;
+static bool flag_init_SVT = false;
 
 static SEXP GDS_CLASS_NAME = NULL;
 static SEXP GDS_LIST_NAME  = NULL;
@@ -593,6 +703,10 @@ COREARRAY_DLL_EXPORT int GDS_R_Is_ExtType(PdGDSObj Obj)
 }
 
 
+// defined in the section of external packages
+static void check_load_pkg_svt();
+static SEXP new_svt_array(SEXP svt, SEXPTYPE type, int ndim, const C_Int32 dim[]);
+
 /// return an R data object from a GDS object, allowing raw-type data
 COREARRAY_DLL_EXPORT SEXP GDS_R_Array_Read(PdAbstractArray Obj,
 	const C_Int32 *Start, const C_Int32 *Length,
@@ -627,6 +741,30 @@ COREARRAY_DLL_EXPORT SEXP GDS_R_Array_Read(PdAbstractArray Obj,
 		} else {
 			// defined in CoreArray, Obj->DimCnt() should be always > 0
 			throw ErrGDSFmt("Internal error in 'GDS_R_Array_Read'.");
+		}
+
+		// if it is a sparse array with any number of dimensions
+		if ((UseMode & GDS_R_READ_ALLOW_SVT_ARRAY) && IsSparseArray(Obj))
+		{
+			check_load_pkg_svt();
+			// the same type as that of an ordinary array
+			SEXPTYPE type = REALSXP;
+			if (COREARRAY_SV_INTEGER(Obj->SVType()))
+			{
+				const int ExtType = GDS_R_Is_ExtType(Obj);
+				if (ExtType == GDS_R_ExtType_Logical)
+					type = LGLSXP;
+				else if ((UseMode & GDS_R_READ_ALLOW_RAW_TYPE) &&
+						(Obj->BitOf() <= 8) && (ExtType == 0))
+					type = RAWSXP;
+				else
+					type = INTSXP;
+			}
+			CdReadSVT rd(*Obj, Start, Length, Selection, ValidCnt, type);
+			SEXP svt = PROTECT((TotalCount > 0) ? rd.Read() : R_NilValue);
+			rv_ans = new_svt_array(svt, type, Obj->DimCnt(), ValidCnt);
+			UNPROTECT(1);
+			return rv_ans;
 		}
 
 		if (TotalCount > 0)
@@ -2486,6 +2624,8 @@ COREARRAY_DLL_EXPORT void GDS_ArrayRead_BalanceBuffer(PdArrayRead array[],
 
 static SEXP LANG_LOAD_LIB_MATRIX = NULL;
 static SEXP LANG_NEW_SP_MATRIX = NULL;
+static SEXP LANG_LOAD_LIB_SVT = NULL;
+static SEXP LANG_NEW_SVT = NULL;
 
 /// load the Matrix package
 COREARRAY_DLL_EXPORT C_BOOL GDS_Load_Matrix()
@@ -2574,6 +2714,41 @@ COREARRAY_DLL_EXPORT SEXP GDS_New_SpCMatrix2(SEXP x, SEXP i, SEXP p,
 	return rv;
 }
 
+/// load the SparseArray package, but do not attach it
+static void check_load_pkg_svt()
+{
+	if (!flag_init_SVT)
+	{
+		int error = 0;
+		SEXP rv = R_tryEval(LANG_LOAD_LIB_SVT, R_BaseEnv, &error);
+		flag_init_SVT = !error && (Rf_asLogical(rv) == TRUE);
+		if (!flag_init_SVT)
+		{
+			throw ErrGDSFmt("Reading data as a SVT_SparseArray object needs "
+				"the Bioconductor package SparseArray (>= v1.5.4).");
+		}
+	}
+}
+
+/// create a SVT_SparseArray R object from its tree, dim is in C order
+static SEXP new_svt_array(SEXP svt, SEXPTYPE type, int ndim, const C_Int32 dim[])
+{
+	// LANG_NEW_SVT = quote(methods::new(cl, type=tp, SVT=svt, dim=dm, dimnames=nm, .svt_version=1L))
+	SEXP epr = PROTECT(Rf_duplicate(LANG_NEW_SVT));
+	SEXP p = CDR(epr);
+	SETCAR(p, Rf_mkString((ndim == 2) ? "SVT_SparseMatrix" : "SVT_SparseArray"));
+	p = CDR(p); SETCAR(p, Rf_mkString(Rf_type2char(type)));
+	p = CDR(p); SETCAR(p, svt);
+	p = CDR(p);
+	SEXP dm = NEW_INTEGER(ndim);
+	SETCAR(p, dm);
+	for (int i=0; i < ndim; i++) INTEGER(dm)[i] = dim[ndim-1-i];
+	p = CDR(p); SETCAR(p, NEW_LIST(ndim));
+	SEXP rv = Rf_eval(epr, R_BaseEnv);
+	UNPROTECT(1);
+	return rv;
+}
+
 
 
 // ===========================================================================
@@ -2587,6 +2762,8 @@ COREARRAY_DLL_EXPORT SEXP gdsInitPkg(SEXP gds_val)
 	LANG_NEW_SP_MATRIX = VECTOR_ELT(gds_val, 1);
 	GDS_CLASS_NAME = VECTOR_ELT(gds_val, 2);
 	GDS_LIST_NAME = VECTOR_ELT(gds_val, 3);
+	LANG_LOAD_LIB_SVT = VECTOR_ELT(gds_val, 4);
+	LANG_NEW_SVT = VECTOR_ELT(gds_val, 5);
 	return R_NilValue;
 }
 

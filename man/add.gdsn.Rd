@@ -43,7 +43,14 @@ add.gdsn(node, name, val=NULL, storage=storage.mode(val), valdim=NULL,
             integer is used to represent NaN );
         sparse array ( "sp.int"(="sp.int32"), "sp.int8", "sp.int16", "sp.int32",
             "sp.int64", "sp.uint8", "sp.uint16", "sp.uint32", "sp.uint64",
-            "sp.real"(="sp.real64"), "sp.real32", "sp.real64" );
+            "sp.real"(="sp.real64"), "sp.real32", "sp.real64";
+            "sp.real8", "sp.real16": sparse array of packed real numbers, a
+            non-zero value is stored as a signed 8/16-bit integer with an
+            attribute "scale", representing ``(signed int)*scale'', where the
+            minimum of the signed integer is used to represent NaN;
+            "sp.real8u", "sp.real16u": the same with an unsigned 8/16-bit
+            integer, where the maximum of the unsigned integer is used to
+            represent NaN );
         run-length encoded array ( "rle.uint8", "rle.int"(="rle.int32"),
             "rle.int32", "rle.int64", "rle.float"(="rle.float32"),
             "rle.float32", "rle.real"(="rle.float64"),
@@ -206,6 +213,22 @@ add.gdsn(node, name, val=NULL, storage=storage.mode(val), valdim=NULL,
         \code{packedreal16:scale=1/32767,offset=0} for correlation [-1, 1];
         \code{packedreal8u:scale=1/254,offset=0},
         \code{packedreal16u:scale=1/65534,offset=0} for a probability [0, 1].
+        If \code{storage = "sp.real8"}, \code{"sp.real8u"}, \code{"sp.real16"}
+        or \code{"sp.real16u"}, users can define \code{scale} in the same way;
+        \code{offset} is always 0, so that a zero left out of the sparse array
+        and a stored zero are the same value. By default, \code{scale=0.01}
+        for \code{"sp.real8"} and \code{"sp.real8u"}, \code{scale=0.0001} for
+        \code{"sp.real16"} and \code{"sp.real16u"}.
+
+        Since gdsfmt_v1.50.4, the sparse arrays are stored in a more compact
+        format, which cannot be read by the previous versions. The existing
+        nodes keep the old format and can still be read and appended to. To
+        create a node readable by the previous versions, use the class name of
+        the old format as \code{storage}: \code{"dSparseInt8"},
+        \code{"dSparseInt16"}, \code{"dSparseInt32"}, \code{"dSparseInt64"},
+        \code{"dSparseUInt8"}, \code{"dSparseUInt16"}, \code{"dSparseUInt32"},
+        \code{"dSparseUInt64"}, \code{"dSparseReal32"} or
+        \code{"dSparseReal64"}.
 }
 
 \value{

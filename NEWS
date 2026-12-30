@@ -9,6 +9,24 @@ NEW FEATURES
     o new C function `GDS_File_SetCallbackClone()` in R_GDS.h, which allows
       multiple threads for a file opened by `GDS_File_Open_Callback()`
 
+    o new storage types "sp.real8", "sp.real8u", "sp.real16" and "sp.real16u":
+      sparse arrays of packed real numbers, stored as 8-bit or 16-bit integers
+      with a user-defined 'scale' and without an offset
+
+    o a new format of sparse arrays, used for all new "sp.*" nodes: smaller
+      files, but the new nodes cannot be read by the previous versions; the
+      existing nodes keep their format and can still be read and appended to
+
+    o `read.gdsn()` and `readex.gdsn()` with '.sparse=2L' return a sparse node
+      of any number of dimensions as a SVT_SparseArray object (Bioconductor
+      package SparseArray), with integers instead of real numbers if possible
+
+    o `GDS_R_READ_ALLOW_SVT_ARRAY` in R_GDS.h for `GDS_R_Array_Read()`
+
+UTILITIES
+
+    o faster `readex.gdsn()` on a sparse node with selected rows or columns
+
 
 CHANGES IN VERSION 1.50.3
 -------------------------

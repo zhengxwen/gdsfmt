@@ -28,15 +28,28 @@ read.gdsn(node, start=NULL, count=NULL,
         \code{length(.value)}; if \code{length(.substitute)} =
         \code{length(.value)}, it is a mapping from \code{.value} to
         \code{.substitute}}
-    \item{.sparse}{only applicable for the sparse array nodes, if \code{TRUE}
-        and it is a vector or matrix, return a \code{Matrix::dgCMatrix} object}
+    \item{.sparse}{only applicable for the sparse array nodes: if \code{TRUE}
+        and it is a vector or matrix, return a \code{Matrix::dgCMatrix} object;
+        if \code{2L}, return a \code{SparseArray::SVT_SparseArray} object,
+        see details; if \code{FALSE}, return an ordinary vector or array}
 }
 \details{
     \code{start}, \code{count}: the values in data are taken to be those
 in the array with the leftmost subscript moving fastest.
+
+    \code{.sparse=2L} requires the Bioconductor package SparseArray, and the
+node can have any number of dimensions. The values have the same type as those
+of an ordinary array (integer, logical, raw or double), whereas a
+\code{dgCMatrix} object always stores real numbers. The dimensions are kept
+whatever \code{simplify} is. The package is loaded but not attached, please
+call \code{library(SparseArray)} to use its functions, e.g., \code{colSums()}.
+
+    An ordinary vector or array is returned if \code{.value} contains zero,
+since zeros are not stored in a sparse array.
 }
 \value{
-    Return an array, \code{list}, or \code{data.frame}.
+    Return an array, \code{list}, or \code{data.frame}; or a
+\code{dgCMatrix} or \code{SVT_SparseArray} object according to \code{.sparse}.
 }
 
 \author{Xiuwen Zheng}
@@ -53,6 +66,7 @@ add.gdsn(f, "vector", 1:128)
 add.gdsn(f, "list", list(X=1:10, Y=seq(1, 10, 0.25)))
 add.gdsn(f, "data.frame", data.frame(X=1:19, Y=seq(1, 10, 0.5)))
 add.gdsn(f, "matrix", matrix(1:12, ncol=4))
+add.gdsn(f, "sparse", matrix(c(0,1,0,0,2,0,0,3), ncol=4), storage="sp.int")
 
 f
 
@@ -74,6 +88,13 @@ read.gdsn(index.gdsn(f, "matrix"), start=c(2,2), count=c(-1,1),
 read.gdsn(index.gdsn(f, "matrix"), start=c(2,2), count=c(-1,3))
 read.gdsn(index.gdsn(f, "matrix"), start=c(2,2), count=c(-1,3),
     .value=c(12,5), .substitute=NA)
+
+
+# read a sparse matrix
+read.gdsn(index.gdsn(f, "sparse"))
+read.gdsn(index.gdsn(f, "sparse"), .sparse=FALSE)
+if (requireNamespace("SparseArray", quietly=TRUE))
+    read.gdsn(index.gdsn(f, "sparse"), .sparse=2L)
 
 
 # close the GDS file

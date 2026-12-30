@@ -685,7 +685,7 @@ read.gdsn <- function(node, start=NULL, count=NULL,
     }
 
     # zeros are not stored in a sparse matrix, so they cannot be replaced
-    if (isTRUE(.sparse) && any(.value %in% 0)) .sparse <- FALSE
+    if (any(.value %in% 0)) .sparse <- FALSE
     .Call(gdsObjReadData, node, start, count, simplify, .useraw,
         list(.value, .substitute), .sparse)
 }
@@ -707,7 +707,7 @@ readex.gdsn <- function(node, sel=NULL, simplify=c("auto", "none", "force"),
         if (is.numeric(sel)) sel <- list(sel)
 
         # zeros are not stored in a sparse matrix, so they cannot be replaced
-        if (isTRUE(.sparse) && any(.value %in% 0)) .sparse <- FALSE
+        if (any(.value %in% 0)) .sparse <- FALSE
         # read
         idx <- list(NULL)
         dat <- .Call(gdsObjReadExData, node, sel, .useraw, idx, .sparse)
@@ -716,7 +716,7 @@ readex.gdsn <- function(node, sel=NULL, simplify=c("auto", "none", "force"),
         .Call(gdsDataFmt, dat, simplify, list(.value, .substitute))
     } else {
         # output
-        read.gdsn(node)
+        read.gdsn(node, .sparse=.sparse)
     }
 }
 

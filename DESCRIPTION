@@ -5,7 +5,7 @@ Version: 1.50.4
 Date: 2026-12-29
 Depends: R (>= 2.15.0), methods
 Suggests: parallel, digest, Matrix, crayon, RUnit, knitr, markdown, rmarkdown,
-        BiocGenerics
+        BiocGenerics, SparseArray
 Author: Xiuwen Zheng [aut, cre] (<https://orcid.org/0000-0002-1390-0708>),
         Stephanie Gogarten [ctb],
         Jean-loup Gailly and Mark Adler [ctb] (for the included zlib sources),
