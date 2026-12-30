@@ -203,6 +203,14 @@ COREARRAY_DLL_LOCAL PdGDSFile GDS_File_Open_Callback(void *user_data,
 		getsize_fn, setsize_fn, close_fn, ReadOnly, AllowError);
 }
 
+typedef void (*Type_File_SetCallbackClone)(PdGDSFile, TdCbStreamClone);
+static Type_File_SetCallbackClone func_File_SetCallbackClone = NULL;
+COREARRAY_DLL_LOCAL void GDS_File_SetCallbackClone(PdGDSFile File,
+	TdCbStreamClone clone_fn)
+{
+	(*func_File_SetCallbackClone)(File, clone_fn);
+}
+
 typedef void (*Type_File_Close)(PdGDSFile);
 static Type_File_Close func_File_Close = NULL;
 COREARRAY_DLL_LOCAL void GDS_File_Close(PdGDSFile File)
@@ -790,6 +798,7 @@ void Init_GDS_Routines(void)
 	LOAD(func_File_Create, "GDS_File_Create");
 	LOAD(func_File_Open, "GDS_File_Open");
 	LOAD(func_File_Open_Callback, "GDS_File_Open_Callback");
+	LOAD(func_File_SetCallbackClone, "GDS_File_SetCallbackClone");
 	LOAD(func_File_Close, "GDS_File_Close");
 	LOAD(func_File_Sync, "GDS_File_Sync");
 	LOAD(func_File_Reopen, "GDS_File_Reopen");

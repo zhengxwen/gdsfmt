@@ -196,6 +196,9 @@ namespace CoreArray
 	typedef C_Int64 (*TdCbStreamGetSize)(void *user_data);
 	typedef void    (*TdCbStreamSetSize)(void *user_data, C_Int64 new_size);
 	typedef void    (*TdCbStreamClose)(void *user_data);
+	/// return new user data for reading the same data from the beginning, or
+	/// NULL if it fails
+	typedef void*   (*TdCbStreamClone)(void *user_data);
 
 	/// Stream backed by external callback functions
 	class COREARRAY_DLL_DEFAULT CdCallbackStream: public CdStream
@@ -213,6 +216,15 @@ namespace CoreArray
 		virtual SIZE64 GetSize();
 		virtual void SetSize(SIZE64 NewSize);
 
+		/// set the function used by Clone()
+		COREARRAY_INLINE void SetCloneFn(TdCbStreamClone clone_fn)
+			{ fCloneFn = clone_fn; }
+		/// true if there is a function for Clone()
+		COREARRAY_INLINE bool CanClone() const { return fCloneFn != NULL; }
+		/// return a new read-only stream of the same data, which can be used in
+		/// another thread, or NULL if it fails
+		CdCallbackStream *Clone();
+
 	protected:
 		TdCbStreamRead fReadFn;
 		TdCbStreamWrite fWriteFn;
@@ -220,6 +232,7 @@ namespace CoreArray
 		TdCbStreamGetSize fGetSizeFn;
 		TdCbStreamSetSize fSetSizeFn;
 		TdCbStreamClose fCloseFn;
+		TdCbStreamClone fCloneFn;
 		void *fUserData;
 	};
 

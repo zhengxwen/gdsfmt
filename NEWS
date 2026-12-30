@@ -6,6 +6,9 @@ NEW FEATURES
     o new C functions `GDS_ParNode_*()` in R_GDS.h for reading a GDS node with
       multiple threads
 
+    o new C function `GDS_File_SetCallbackClone()` in R_GDS.h, which allows
+      multiple threads for a file opened by `GDS_File_Open_Callback()`
+
 
 CHANGES IN VERSION 1.50.3
 -------------------------

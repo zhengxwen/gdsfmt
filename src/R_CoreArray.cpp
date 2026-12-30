@@ -1306,6 +1306,13 @@ COREARRAY_DLL_EXPORT PdGDSFile GDS_File_Open(const char *FileName,
 	return file;
 }
 
+/// get the callback stream of a GDS file, or NULL if it is a local file
+static CdCallbackStream *GetCallbackStream(CdGDSFile &File)
+{
+	CdBlockStream *s = File.Root().GDSStream();
+	return s ? dynamic_cast<CdCallbackStream*>(s->Collection().Stream()) : NULL;
+}
+
 /// open an existing GDS file via external callback stream
 COREARRAY_DLL_EXPORT PdGDSFile GDS_File_Open_Callback(
 	void *user_data,
@@ -1365,6 +1372,17 @@ COREARRAY_DLL_EXPORT PdGDSFile GDS_File_Open_Callback(
 		throw;
 	}
 	return file;
+}
+
+/// set the function for reading a file opened by GDS_File_Open_Callback() with
+/// multiple threads
+COREARRAY_DLL_EXPORT void GDS_File_SetCallbackClone(PdGDSFile File,
+	TdCbStreamClone clone_fn)
+{
+	CdCallbackStream *s = GetCallbackStream(*File);
+	if (!s)
+		throw ErrGDSFmt("The file is not opened by GDS_File_Open_Callback().");
+	s->SetCloneFn(clone_fn);
 }
 
 /// close the GDS file
@@ -2142,10 +2160,14 @@ private:
 	{
 		CdAbstractArray &Obj = *fNodes[0];
 		CdGDSFile *file = Obj.GDSFile();
-		// no file name if it is opened via a callback stream; a file opened for
-		// writing could have data not saved yet
-		if (!file || !file->ReadOnly() || file->FileName().empty())
-			return false;
+		// a file opened for writing could have data not saved yet
+		if (!file || !file->ReadOnly()) return false;
+		if (file->FileName().empty())
+		{
+			// no file name if it is opened via a callback stream
+			CdCallbackStream *s = GetCallbackStream(*file);
+			if (!s || !s->CanClone()) return false;
+		}
 		if ((Obj.DimCnt() <= 0) || (Obj.TotalCount() <= 0))
 			return false;
 		if (Obj.PipeInfo())
@@ -2164,11 +2186,17 @@ private:
 		CdAbstractArray &Obj = *fNodes[0];
 		CdGDSFile *f = NULL;
 		try {
-			const string fn = RawText(Obj.GDSFile()->FileName());
+			CdGDSFile &file = *Obj.GDSFile();
+			const string fn = RawText(file.FileName());
 			fFiles.reserve(fFiles.size() + 1);
 			fNodes.reserve(fNodes.size() + 1);
 			f = new CdGDSFile;
-			if (Obj.GDSFile()->IfSupportForking())
+			if (fn.empty())
+			{
+				TdAutoRef<CdStream> s(GetCallbackStream(file)->Clone());
+				if (!s.get()) throw ErrGDSFmt("The file can not be opened again.");
+				f->LoadStream(s.get(), true, false);
+			} else if (file.IfSupportForking())
 				f->LoadFileFork(fn.c_str(), true);
 			else
 				f->LoadFile(fn.c_str(), true);
@@ -2575,6 +2603,7 @@ void R_init_gdsfmt(DllInfo *info)
 	REG(GDS_File_Create);
 	REG(GDS_File_Open);
 	REG(GDS_File_Open_Callback);
+	REG(GDS_File_SetCallbackClone);
 	REG(GDS_File_Close);
 	REG(GDS_File_Sync);
 	REG(GDS_File_Reopen);

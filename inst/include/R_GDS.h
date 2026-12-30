@@ -199,6 +199,10 @@ extern "C" {
 	typedef C_Int64 (*TdCbStreamGetSize)(void *user_data);
 	typedef void    (*TdCbStreamSetSize)(void *user_data, C_Int64 new_size);
 	typedef void    (*TdCbStreamClose)(void *user_data);
+	/// return new user data for reading the same file from the beginning in
+	/// another thread, or NULL if it fails; it will be freed by TdCbStreamClose
+	/// (requiring >= v1.50.4)
+	typedef void*   (*TdCbStreamClone)(void *user_data);
 
 	/// create a GDS file
 	extern PdGDSFile GDS_File_Create(const char *FileName);
@@ -211,6 +215,14 @@ extern "C" {
 		TdCbStreamSeek seek_fn, TdCbStreamGetSize getsize_fn,
 		TdCbStreamSetSize setsize_fn, TdCbStreamClose close_fn,
 		C_BOOL ReadOnly, C_BOOL AllowError);
+	/// allow GDS_ParNode_Init to use multiple threads for a file opened by
+	/// GDS_File_Open_Callback (requiring >= v1.50.4)
+	/** The streams of the threads are read at the same time, so the callback
+	 *  functions should not call any R function in a thread other than the main
+	 *  one. clone_fn and the close function are called in the thread calling
+	 *  GDS_ParNode_Init and GDS_ParNode_Free. **/
+	extern void GDS_File_SetCallbackClone(PdGDSFile File,
+		TdCbStreamClone clone_fn);
 	/// close the GDS file
 	extern void GDS_File_Close(PdGDSFile File);
 	/// synchronize the GDS file
@@ -401,9 +413,10 @@ extern "C" {
 	/// open a GDS node for reading with nThread threads
 	/** The calling thread uses Obj, and each of the other threads has its own
 	 *  read-only handle of the file. There is only one thread, if the file is not
-	 *  opened read-only or is not a local file, or the compression method does not
-	 *  support random access. Obj should not be used by others in a reading, and
-	 *  its file should be closed after calling GDS_ParNode_Free. **/
+	 *  opened read-only or is not a local file (see GDS_File_SetCallbackClone for
+	 *  a file opened by GDS_File_Open_Callback), or the compression method does
+	 *  not support random access. Obj should not be used by others in a reading,
+	 *  and its file should be closed after calling GDS_ParNode_Free. **/
 	extern PdParNode GDS_ParNode_Init(PdAbstractArray Obj, int nThread);
 	/// close the additional file handles
 	extern void GDS_ParNode_Free(PdParNode Obj);

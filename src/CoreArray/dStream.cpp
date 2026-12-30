@@ -322,6 +322,7 @@ CdCallbackStream::CdCallbackStream(TdCbStreamRead read_fn,
 	fGetSizeFn = getsize_fn;
 	fSetSizeFn = setsize_fn;
 	fCloseFn = close_fn;
+	fCloneFn = NULL;
 	fUserData = user_data;
 }
 
@@ -367,6 +368,22 @@ void CdCallbackStream::SetSize(SIZE64 NewSize)
 		return;
 	}
 	throw ErrStream("CdCallbackStream: no SetSize callback provided.");
+}
+
+CdCallbackStream *CdCallbackStream::Clone()
+{
+	void *p = fCloneFn ? fCloneFn(fUserData) : NULL;
+	if (!p) return NULL;
+	try {
+		CdCallbackStream *s = new CdCallbackStream(fReadFn, NULL, fSeekFn,
+			fGetSizeFn, NULL, fCloseFn, p);
+		s->fCloneFn = fCloneFn;
+		return s;
+	}
+	catch (...) {
+		if (fCloseFn) fCloseFn(p);
+		throw;
+	}
 }
 
 
