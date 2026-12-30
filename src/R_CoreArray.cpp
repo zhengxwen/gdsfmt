@@ -2047,18 +2047,12 @@ public:
 	CdParNode(PdAbstractArray Obj, int nThread)
 	{
 		fNodes.push_back(Obj);
-		if (nThread <= 1 || !CanOpenAgain() || !SaveNode() || !AddNode())
-			return;
+		if (nThread <= 1 || !CanOpenAgain() || !SaveNode()) return;
+		// not limited by the blocks, since Run() could spend more time on
+		// processing the data than reading
+		while ((NumThread() < nThread) && AddNode()) { }
 		// list the blocks with the new handle, so Obj is not changed
-		LoadBlocks(*fNodes.back());
-		if (fBlockEnd.size() > 1)
-		{
-			if (nThread > (C_Int64)fBlockEnd.size()) nThread = fBlockEnd.size();
-			while ((NumThread() < nThread) && AddNode()) { }
-		} else {
-			delete fFiles.back();
-			fFiles.pop_back(); fNodes.pop_back();
-		}
+		if (NumThread() > 1) LoadBlocks(*fNodes.back());
 	}
 
 	~CdParNode()
@@ -2068,6 +2062,10 @@ public:
 
 	/// the number of threads including the calling thread
 	COREARRAY_INLINE int NumThread() const { return fNodes.size(); }
+
+	/// the number of independent blocks, or 1 if it is not known
+	COREARRAY_INLINE int NumBlock() const
+		{ return fBlockEnd.empty() ? 1 : fBlockEnd.size(); }
 
 	/// call Proc in each thread with its own node
 	void Run(TProc Proc, void *Param)
@@ -2083,13 +2081,14 @@ public:
 	/** The blocks without any selected element are skipped, and the others are
 	 *  assigned to the threads evenly. The time on a block depends on how many
 	 *  elements are selected, so a thread takes blocks from the others when it
-	 *  has finished its own, see NextPart(). **/
+	 *  has finished its own, see NextPart(). Only the calling thread is used, if
+	 *  there is no independent block. **/
 	void ReadDataEx(const C_Int32 *Start, const C_Int32 *Length,
 		const C_BOOL *const Selection[], void *OutBuf, C_SVType OutSV)
 	{
 		CdAbstractArray &Obj = *fNodes[0];
 		const size_t ElmSize = SizeOfSV(OutSV);
-		if ((NumThread() > 1) && (ElmSize > 0))
+		if ((NumThread() > 1) && (fBlockEnd.size() > 1) && (ElmSize > 0))
 		{
 			TRead v;
 			v.Obj = this; v.Selection = Selection; v.SV = OutSV;
@@ -2156,7 +2155,7 @@ private:
 		CdThreadMutex Mutex;  ///< for Next and End
 	};
 
-	/// return false if the node should be read with one thread
+	/// return false if the file can not be opened again, or the node is empty
 	bool CanOpenAgain() const
 	{
 		CdAbstractArray &Obj = *fNodes[0];
@@ -2168,16 +2167,7 @@ private:
 			CdCallbackStream *s = GetCallbackStream(*file);
 			if (!s || !s->CanClone() || !file->ReadOnly()) return false;
 		}
-		if ((Obj.DimCnt() <= 0) || (Obj.TotalCount() <= 0))
-			return false;
-		if (Obj.PipeInfo())
-		{
-			// without random access, each thread would decompress the data from
-			// the beginning
-			const string s = Obj.PipeInfo()->Coder();
-			return (s.size() > 3) && (s.compare(s.size()-3, 3, "_ra") == 0);
-		}
-		return true;
+		return (Obj.DimCnt() > 0) && (Obj.TotalCount() > 0);
 	}
 
 	/// save what is not in a file opened for writing yet, so the other handles
@@ -2411,6 +2401,12 @@ COREARRAY_DLL_EXPORT void GDS_ParNode_Free(PdParNode Obj)
 COREARRAY_DLL_EXPORT int GDS_ParNode_NumThread(PdParNode Obj)
 {
 	return ((CdParNode*)Obj)->NumThread();
+}
+
+/// return the number of blocks which can be read independently
+COREARRAY_DLL_EXPORT int GDS_ParNode_NumBlock(PdParNode Obj)
+{
+	return ((CdParNode*)Obj)->NumBlock();
 }
 
 /// call Proc in each thread with its own node
@@ -2695,6 +2691,7 @@ void R_init_gdsfmt(DllInfo *info)
 	REG(GDS_ParNode_Init);
 	REG(GDS_ParNode_Free);
 	REG(GDS_ParNode_NumThread);
+	REG(GDS_ParNode_NumBlock);
 	REG(GDS_ParNode_Run);
 	REG(GDS_ParNode_ReadDataEx);
 

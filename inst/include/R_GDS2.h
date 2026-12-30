@@ -661,6 +661,13 @@ COREARRAY_DLL_LOCAL int GDS_ParNode_NumThread(PdParNode Obj)
 	return (*func_ParNode_NumThread)(Obj);
 }
 
+typedef int (*Type_ParNode_NumBlock)(PdParNode);
+static Type_ParNode_NumBlock func_ParNode_NumBlock = NULL;
+COREARRAY_DLL_LOCAL int GDS_ParNode_NumBlock(PdParNode Obj)
+{
+	return (*func_ParNode_NumBlock)(Obj);
+}
+
 typedef void (*Type_ParNode_Run)(PdParNode,
 	void (*)(PdAbstractArray, int, void*), void *);
 static Type_ParNode_Run func_ParNode_Run = NULL;
@@ -866,6 +873,7 @@ void Init_GDS_Routines(void)
 	LOAD(func_ParNode_Init, "GDS_ParNode_Init");
 	LOAD(func_ParNode_Free, "GDS_ParNode_Free");
 	LOAD(func_ParNode_NumThread, "GDS_ParNode_NumThread");
+	LOAD(func_ParNode_NumBlock, "GDS_ParNode_NumBlock");
 	LOAD(func_ParNode_Run, "GDS_ParNode_Run");
 	LOAD(func_ParNode_ReadDataEx, "GDS_ParNode_ReadDataEx");
 

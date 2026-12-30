@@ -414,10 +414,9 @@ extern "C" {
 	/** The calling thread uses Obj, and each of the other threads has its own
 	 *  read-only handle of the file. There is only one thread, if the file is not
 	 *  a local file (see GDS_File_SetCallbackClone for a file opened by
-	 *  GDS_File_Open_Callback), or the compression method does not support random
-	 *  access, or the compressed data are still in writing mode. Obj should not
-	 *  be used by others in a reading, and its file should be closed after
-	 *  calling GDS_ParNode_Free.
+	 *  GDS_File_Open_Callback), or the compressed data are still in writing mode.
+	 *  Obj should not be used by others in a reading, and its file should be
+	 *  closed after calling GDS_ParNode_Free.
 	 *  If the file is opened for writing, the changes of Obj are saved first, and
 	 *  Obj should not be changed before calling GDS_ParNode_Free; the other nodes
 	 *  can be. On Windows, there is only one thread for such a file, which can
@@ -428,8 +427,17 @@ extern "C" {
 	/// return the number of threads including the calling thread, which could be
 	/// less than nThread in GDS_ParNode_Init
 	extern int GDS_ParNode_NumThread(PdParNode Obj);
+	/// return the number of blocks which can be read independently
+	/** It is 1 if the compression method does not support random access, or
+	 *  there is only one thread. Reading is not faster with more threads than
+	 *  the blocks, so one thread could be better if there is only one block and
+	 *  processing the data takes less time than reading. **/
+	extern int GDS_ParNode_NumBlock(PdParNode Obj);
 	/// call Proc in each thread with its own node, and wait for all of them
-	/** The first error is given after all threads finish.
+	/** The first error is given after all threads finish. If the compression
+	 *  method does not support random access (e.g., "ZIP" instead of "ZIP_RA"),
+	 *  each thread decompresses the data from the beginning, so the time on
+	 *  processing the data is reduced, but the time on reading is not.
 	 *  \param Proc        it is called with the node, the index of the thread
 	 *                     starting from ZERO (the calling thread) and Param; it
 	 *                     should not call any R function, and should read its
@@ -444,7 +452,8 @@ extern "C" {
 	 *  Length[0], which is the last dimension in R (e.g., the columns of a
 	 *  matrix). Each thread reads whole compressed blocks, and the blocks without
 	 *  any selected element are skipped. Fewer threads are used if there are not
-	 *  enough blocks. **/
+	 *  enough blocks, and only the calling thread is used if the compression
+	 *  method does not support random access. **/
 	extern void GDS_ParNode_ReadDataEx(PdParNode Obj, const C_Int32 *Start,
 		const C_Int32 *Length, const C_BOOL *const Selection[], void *OutBuf,
 		enum C_SVType OutSV);
