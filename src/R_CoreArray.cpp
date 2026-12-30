@@ -2050,14 +2050,6 @@ public:
 	/// the number of threads including the calling thread
 	COREARRAY_INLINE int NumThread() const { return fNodes.size(); }
 
-	/// several blocks for each thread, 0 if there is only one thread
-	C_Int64 SuggestLength() const
-	{
-		if (NumThread() <= 1) return 0;
-		const C_Int64 n = fBlockEnd.back() / (C_Int64)fBlockEnd.size() + 1;
-		return n * 4 * NumThread();
-	}
-
 	/// call Proc in each thread with its own node
 	void Run(TProc Proc, void *Param)
 	{
@@ -2386,12 +2378,6 @@ COREARRAY_DLL_EXPORT void GDS_ParNode_ReadDataEx(PdParNode Obj,
 	((CdParNode*)Obj)->ReadDataEx(Start, Length, Selection, OutBuf, OutSV);
 }
 
-/// return the suggested length of the first dimension in each reading
-COREARRAY_DLL_EXPORT C_Int64 GDS_ParNode_SuggestLength(PdParNode Obj)
-{
-	return ((CdParNode*)Obj)->SuggestLength();
-}
-
 
 // ===========================================================================
 /// functions for machine
@@ -2660,7 +2646,6 @@ void R_init_gdsfmt(DllInfo *info)
 	REG(GDS_ParNode_NumThread);
 	REG(GDS_ParNode_Run);
 	REG(GDS_ParNode_ReadDataEx);
-	REG(GDS_ParNode_SuggestLength);
 
 	// functions for machine
 	REG(GDS_Mach_GetNumOfCores);

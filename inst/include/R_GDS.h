@@ -426,15 +426,10 @@ extern "C" {
 	 *  Length[0], which is the last dimension in R (e.g., the columns of a
 	 *  matrix). Each thread reads whole compressed blocks, and the blocks without
 	 *  any selected element are skipped. Fewer threads are used if there are not
-	 *  enough blocks, see GDS_ParNode_SuggestLength. **/
+	 *  enough blocks. **/
 	extern void GDS_ParNode_ReadDataEx(PdParNode Obj, const C_Int32 *Start,
 		const C_Int32 *Length, const C_BOOL *const Selection[], void *OutBuf,
 		enum C_SVType OutSV);
-	/// return a value of Length[0] in GDS_ParNode_ReadDataEx, which is enough for
-	/// all threads; or 0 if there is only one thread
-	/** Length[0] also counts the ones not selected in Selection[0], so a larger
-	 *  value should be used if only a few are selected. **/
-	extern C_Int64 GDS_ParNode_SuggestLength(PdParNode Obj);
 
 
 

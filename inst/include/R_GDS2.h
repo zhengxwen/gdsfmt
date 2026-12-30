@@ -672,13 +672,6 @@ COREARRAY_DLL_LOCAL void GDS_ParNode_ReadDataEx(PdParNode Obj,
 	(*func_ParNode_ReadDataEx)(Obj, Start, Length, Selection, OutBuf, OutSV);
 }
 
-typedef C_Int64 (*Type_ParNode_SuggestLength)(PdParNode);
-static Type_ParNode_SuggestLength func_ParNode_SuggestLength = NULL;
-COREARRAY_DLL_LOCAL C_Int64 GDS_ParNode_SuggestLength(PdParNode Obj)
-{
-	return (*func_ParNode_SuggestLength)(Obj);
-}
-
 
 // ===========================================================================
 // functions for machine
@@ -866,7 +859,6 @@ void Init_GDS_Routines(void)
 	LOAD(func_ParNode_NumThread, "GDS_ParNode_NumThread");
 	LOAD(func_ParNode_Run, "GDS_ParNode_Run");
 	LOAD(func_ParNode_ReadDataEx, "GDS_ParNode_ReadDataEx");
-	LOAD(func_ParNode_SuggestLength, "GDS_ParNode_SuggestLength");
 
 	LOAD(func_Mach_GetNumOfCores, "GDS_Mach_GetNumOfCores");
 	LOAD(func_Mach_GetCPULevelCache, "GDS_Mach_GetCPULevelCache");
