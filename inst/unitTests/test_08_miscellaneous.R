@@ -685,3 +685,89 @@ test.compression.keep_data <- function()
 	}
 	closefn.gds(f)
 }
+
+
+test.compression.nthread <- function()
+{
+	verbose <- options("test.verbose")$test.verbose
+	if (verbose) cat("\n>>>> test.compression.nthread <<<<\n")
+
+	on.exit(unlink(c("test.gds", "test2.gds"), force=TRUE))
+	set.seed(1000)
+	files <- setdiff(list.files(), c("test.gds", "test2.gds"))
+
+	# multiple threads need at least 8MB before compression, except 'small';
+	# repeated values are used, since they are compressed fast
+	val <- list(
+		int32 = rep(sample.int(1e6, 5003L), length.out=2200001L),
+		string = rep(paste0("rs", sample.int(1e9, 1009L)), length.out=850001L),
+		bit2 = rep(as.raw(sample(0:3, 10007L, replace=TRUE)), length.out=34000001L),
+		sp.int32 = rep(sample(0:5, 5003L, replace=TRUE), length.out=2200001L),
+		small = sample.int(1000L, 20001L, replace=TRUE))
+
+	# create a file, recompress the node, and return the md5 of the file
+	run <- function(nm, from, to, nthread)
+	{
+		msg <- paste0(nm, ", '", from, "' -> '", to, "', nthread=", nthread)
+		v <- val[[nm]]
+		check <- function(node)
+		{
+			checkIdentical(v, read.gdsn(node, .useraw=is.raw(v), .sparse=FALSE), msg)
+			# random access
+			for (i in rev(round(seq(1, length(v)-9, length.out=11))))
+			{
+				checkIdentical(v[i:(i+9)], read.gdsn(node, start=i, count=10L,
+					.useraw=is.raw(v), .sparse=FALSE), paste(msg, "at", i))
+			}
+		}
+		f <- createfn.gds("test.gds")
+		on.exit(closefn.gds(f))
+		n <- add.gdsn(f, "x", v, storage=if (nm=="small") "int32" else nm,
+			compress=from, closezip=TRUE)
+		compression.gdsn(n, to, nthread=nthread)
+		check(n)
+		closefn.gds(f)
+		f <- openfn.gds("test.gds")
+		check(index.gdsn(f, "x"))
+		unname(md5sum("test.gds"))
+	}
+
+	for (x in list(c("int32", "", "ZIP_RA"), c("int32", "ZIP_RA.fast", "LZ4_RA"),
+		c("int32", "LZ4_RA.fast", "LZMA_RA.fast"),
+		c("string", "LZ4_RA.fast", "ZIP_RA"), c("bit2", "", "ZIP_RA"),
+		c("sp.int32", "LZ4_RA.fast", "ZIP_RA"), c("small", "", "ZIP_RA")))
+	{
+		md5 <- sapply(c(1L, 2L, 4L), function(k) run(x[1L], x[2L], x[3L], k))
+		msg <- paste(x, collapse=" ")
+		# not depend on the number of threads if more than one
+		checkIdentical(md5[2L], md5[3L], paste("nthread 2 and 4:", msg))
+		# one thread is used if there are not enough data
+		checkIdentical(x[1L]=="small", md5[1L]==md5[2L], paste("nthread 1 and 2:", msg))
+	}
+
+	# invalid arguments, and damaged data: the node is not changed
+	f <- createfn.gds("test.gds")
+	n <- add.gdsn(f, "x", val$int32, compress="LZMA_RA.fast", closezip=TRUE)
+	for (k in list(0L, NA_integer_, 1:2, "2"))
+		checkException(compression.gdsn(n, "LZ4_RA", nthread=k), silent=TRUE)
+	checkException(compression.gdsn(n, "INVALID", nthread=2L), silent=TRUE)
+	checkIdentical(val$int32, read.gdsn(n), "invalid arguments")
+	closefn.gds(f)
+
+	# LZMA has a checksum, so any damage is found
+	b <- readBin("test.gds", "raw", file.size("test.gds"))
+	i <- length(b) %/% 2L
+	b[i:(i+100L)] <- as.raw(255L)
+	writeBin(b, "test2.gds")
+	f <- openfn.gds("test2.gds", readonly=FALSE)
+	n <- index.gdsn(f, "x")
+	cp <- objdesp.gdsn(n)[c("compress", "size")]
+	checkException(compression.gdsn(n, "LZ4_RA", nthread=2L), silent=TRUE)
+	checkIdentical(cp, objdesp.gdsn(n)[c("compress", "size")], "damaged data")
+	checkIdentical(val$int32[1:1000], read.gdsn(n, start=1L, count=1000L), "damaged data")
+	closefn.gds(f)
+
+	# no temporary file is left
+	checkIdentical(files, setdiff(list.files(), c("test.gds", "test2.gds")),
+		"temporary files")
+}
