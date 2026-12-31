@@ -2330,7 +2330,7 @@ private:
 		return false;
 	}
 
-	/// open the file again, return false if it fails
+	/// open the file again for another thread, return false if it fails
 	bool AddNode()
 	{
 		CdAbstractArray &Obj = *fNodes[0];
@@ -2340,16 +2340,18 @@ private:
 			const string fn = RawText(file.FileName());
 			fFiles.reserve(fFiles.size() + 1);
 			fNodes.reserve(fNodes.size() + 1);
-			f = new CdGDSFile;
+			CdStream *stream;
 			if (fn.empty())
-			{
-				TdAutoRef<CdStream> s(GetCallbackStream(file)->Clone());
-				if (!s.get()) throw ErrGDSFmt("The file can not be opened again.");
-				f->LoadStream(s.get(), true, false);
-			} else if (file.IfSupportForking())
-				f->LoadFileFork(fn.c_str(), true);
+				stream = GetCallbackStream(file)->Clone();
+			else if (file.IfSupportForking())
+				stream = new CdForkFileStream(fn.c_str(), CdFileStream::fmOpenRead);
 			else
-				f->LoadFile(fn.c_str(), true);
+				stream = new CdFileStream(fn.c_str(), CdFileStream::fmOpenRead);
+			TdAutoRef<CdStream> s(stream);
+			if (!stream) throw ErrGDSFmt("The file can not be opened again.");
+			// use the block information in the memory, not scan the file again
+			f = new CdGDSFile;
+			f->LoadStream(stream, file);
 			CdAbstractArray *p =
 				dynamic_cast<CdAbstractArray*>(f->Root().PathEx(Obj.FullName()));
 			// the file might have been replaced since it was opened

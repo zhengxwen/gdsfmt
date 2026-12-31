@@ -2823,6 +2823,27 @@ void CdGDSFile::LoadStream(CdStream *Stream, bool ReadOnly, bool AllowError)
 	}
 }
 
+void CdGDSFile::LoadStream(CdStream *Stream, CdGDSFile &Source)
+{
+	// Initialize
+	CloseFile();
+	fLog->List().clear();
+	fReadOnly = true;
+	fVersion = Source.fVersion;
+
+	// Copy the block information
+	if (!Source.fRoot.fGDSStream) throw ErrGDSFile(ERR_GDS_SAVE);
+	CdBlockCollection::CopyStream(Stream, Source);
+
+	// Load the root folder
+	fRoot.fGDSStream = (*this)[Source.fRoot.fGDSStream->ID()];
+	fRoot.fGDSStream->AddRef();
+	CdReader Reader(fRoot.fGDSStream, &Log());
+	Reader.BeginNameSpace();
+	_INTERNAL::CdObject_LoadStruct(fRoot, Reader, fVersion);
+	Reader.EndStruct();
+}
+
 void CdGDSFile::SaveStream(CdStream *Stream)
 {
 	#ifdef COREARRAY_CODE_DEBUG

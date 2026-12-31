@@ -1136,6 +1136,9 @@ namespace CoreArray
 
 		void LoadStream(CdStream *vStream, bool vReadOnly, bool vAllowError,
 			CdLogRecord *Log);
+		/// copy the block information of Source, instead of scanning the file
+		/** vStream is another stream of the same file, and it is read-only. **/
+		void CopyStream(CdStream *vStream, const CdBlockCollection &Source);
 		/// save the block information corrected by LoadStream() to the file
 		/** Otherwise, the blocks written after a cut-off block can not be found
 		 *  when the file is opened again. A stream without a block in the file

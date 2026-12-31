@@ -732,6 +732,10 @@ namespace CoreArray
 		void LoadFileFork(const char *fn, bool ReadOnly=true, bool AllowError=false);
 
 		void LoadStream(CdStream* Stream, bool ReadOnly, bool AllowError);
+		/// open the file of Source again (read-only) with another stream, e.g.,
+		/// for another thread; the block information is copied from Source, so
+		/// the file is not scanned
+		void LoadStream(CdStream* Stream, CdGDSFile &Source);
 
 		void SaveAsFile(const UTF8String &fn);
 		void SaveAsFile(const char *fn);

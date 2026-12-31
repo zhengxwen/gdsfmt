@@ -3886,6 +3886,44 @@ void CdBlockCollection::LoadStream(CdStream *vStream, bool vReadOnly,
 	}
 }
 
+void CdBlockCollection::CopyStream(CdStream *vStream,
+	const CdBlockCollection &Source)
+{
+	static const char *ERR_FILE_SIZE =
+		"The size of the GDS file is different from that in the memory.";
+
+	if (fStream || !Source.fStream) throw ErrStream(ERR_INTERNAL_CALL);
+	// the file might have been replaced
+	if (vStream->GetSize() != Source.fStream->GetSize())
+		throw ErrStream(ERR_FILE_SIZE);
+	(fStream=vStream)->AddRef();
+	fStreamSize = Source.fStreamSize;
+	fReadOnly = true;
+	fNeedRepair = false;
+	vNextID = Source.vNextID;
+
+	// the unused blocks are not needed without writing
+	fBlockList.reserve(Source.fBlockList.size());
+	for (size_t i=0; i < Source.fBlockList.size(); i++)
+	{
+		const CdBlockStream &src = *Source.fBlockList[i];
+		CdBlockStream *bs = new CdBlockStream(*this);
+		bs->AddRef();
+		fBlockList.push_back(bs);
+		bs->fID = src.fID;
+		bs->fBlockSize = src.fBlockSize;
+		bs->fBlockCapacity = src.fBlockCapacity;
+		CdBlockStream::TBlockInfo **last = &bs->fList;
+		for (const CdBlockStream::TBlockInfo *p=src.fList; p; p=p->Next)
+		{
+			CdBlockStream::TBlockInfo *n = new CdBlockStream::TBlockInfo(*p);
+			n->Next = NULL;
+			*last = n; last = &n->Next;
+		}
+		bs->fCurrent = bs->fList;
+	}
+}
+
 void CdBlockCollection::RepairStream()
 {
 	if (fReadOnly) return;
