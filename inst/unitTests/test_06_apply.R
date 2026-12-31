@@ -163,7 +163,7 @@ test.apply.gdsn <- function()
 	library(parallel)
 
 	# Use option cl.core to choose an appropriate cluster size.
-	cl <- makeCluster(getOption("cl.cores", 4))
+	cl <- makeCluster(getOption("cl.cores", 2))
 
 	# open the GDS file
 	f <- openfn.gds("test1.gds", allow.duplicate=TRUE)

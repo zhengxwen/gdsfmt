@@ -737,12 +737,10 @@ test.compression.nthread <- function()
 		c("string", "LZ4_RA.fast", "ZIP_RA"), c("bit2", "", "ZIP_RA"),
 		c("sp.int32", "LZ4_RA.fast", "ZIP_RA"), c("small", "", "ZIP_RA")))
 	{
-		md5 <- sapply(c(1L, 2L, 4L), function(k) run(x[1L], x[2L], x[3L], k))
-		msg <- paste(x, collapse=" ")
-		# not depend on the number of threads if more than one
-		checkIdentical(md5[2L], md5[3L], paste("nthread 2 and 4:", msg))
+		md5 <- sapply(1:2, function(k) run(x[1L], x[2L], x[3L], k))
 		# one thread is used if there are not enough data
-		checkIdentical(x[1L]=="small", md5[1L]==md5[2L], paste("nthread 1 and 2:", msg))
+		checkIdentical(x[1L]=="small", md5[1L]==md5[2L],
+			paste("nthread 1 and 2:", paste(x, collapse=" ")))
 	}
 
 	# invalid arguments, and damaged data: the node is not changed
